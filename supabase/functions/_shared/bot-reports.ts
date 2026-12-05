@@ -5,6 +5,7 @@ import { ownCashSeries } from './own-history.ts';
 // нагадування про платежі на завтра і запис «Оплачено». Чисті функції без I/O: їх перевіряють node-тести.
 import { financeProjection, lastPayout, payoutBudget, repayDate, type SalaryCfg } from './budget.ts';
 import { dailyPart, day, money, overLabel, shownOwnDebt } from './finance-message.ts';
+import { staleNudges } from './freshness.ts';
 
 type P = Record<string, any>;
 export type Tx = {
@@ -603,7 +604,7 @@ const dueOn = (pr: P, date: string) => paymentDues(pr, date)
   .map((e: P) => ({ name: e.kind === 'repay' ? repayLabel(pr, e) : e.name + (e.certainty === 'conditional' ? ' (умовно)' : ''), cents: e.amountCents }));
 
 // v186: budget = budgetModel (залишок бюджету періоду на день, як звіт «Бюджет»); власні мінус обовʼязкові лише як попередження про нестачу
-export function formatDigest(pr: P, credits: P[], txs: Tx[], today: string, budget: BudgetModel | null = null): string {
+export function formatDigest(pr: P, credits: P[], txs: Tx[], today: string, budget: BudgetModel | null = null, accounts: P[] | null = null): string {
   // v233 (власник: «оформи все у вигляді таблиці»): HTML, показники і списки платежів таблицями <pre>
   const s = pr.snapshot, u = pr.untilPayout, tomorrow = plusDays(today, 1), cp = pr.currentPeriod;
   // Баланс тими самими показаними клітинками, що розділ «Баланс» бота: число одне
@@ -642,6 +643,9 @@ export function formatDigest(pr: P, credits: P[], txs: Tx[], today: string, budg
     if (rows.length > 1) { body.push([title === 'Сьогодні' ? '  Разом сьогодні' : '  Разом завтра', f(shown.reduce((n, c) => n + c, 0))]); kinds.push('total'); }
   }
   if (body.length) lines.push(preTable(['Платежі', 'Сума'], body, 24, {kinds}));
+  // Ручні рахунки без операцій 4, 7, 10... днів (_shared/freshness.ts): блок лише коли є про що нагадати
+  const nudges = accounts ? staleNudges(accounts, txs, today) : [];
+  if (nudges.length) lines.push('', ...nudges.map((n) => `${esc(n.name)}: ${n.days} дн. без операцій`), 'Надішліть скриншот операцій із банку або внесіть їх у застосунку.');
   return lines.join('\n');
 }
 

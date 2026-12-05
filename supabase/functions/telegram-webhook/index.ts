@@ -2063,7 +2063,11 @@ Deno.serve(async (req) => {
   const updateId = Number(update.update_id) || 0;
   const pending = prof.telegram_pending ?? null;
   const done = () => new Response('ok');
-  if (msg?.document && !imageDocument) return done();
+  // Файл, що не є зображенням (виписка PDF, CSV): коротка відповідь після всіх перевірок доступу, стан не змінюється
+  if (msg?.document && !imageDocument) {
+    await reply(chatId, 'Файли виписок поки не приймаю. Надішліть скриншот операцій із застосунку банку: розберу до 20 операцій за раз.');
+    return done();
+  }
   // Голосове обробляється у фоні: розпізнавання й озвучення на ноутбуці тривають секунди, Telegram не чекає
   if (msg?.voice && typeof msg.voice.file_id === 'string' && msg.voice.file_id) {
     const job = handleVoice(chatId, prof.id, updateId, msg.voice, pending).catch((e) => console.error('voice failed', (e as Error)?.message));
