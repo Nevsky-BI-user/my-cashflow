@@ -1,5 +1,6 @@
 import { normalizeMonthlyBudgets } from './monthly-settings.ts';
 import { monthlyPeriodBudget } from './monthly-budget.ts';
+import { bankCheckDay, sinceBankCheck } from './bank-check.ts';
 // Активна модель застосунку й Telegram: financeProjection (docs/redesign/projection-contract.md, 10.10.2026).
 // Старі periodBudget/freeToPayout та nextPeriodPlan залишено для сумісності й історичних перевірок.
 // Перенесено з scripts/budget_pool.py і scripts/salary_check.py; те саме рахує застосунок (periodBudget).
@@ -9,7 +10,7 @@ import { monthlyPeriodBudget } from './monthly-budget.ts';
 export type Account = {
   credit_limit?: number | string | null;
   id?: number | string; name?: string; kind?: string; balance: number | string; debt: number | string; active?: boolean;
-  mono_account_id?: string | null; balance_updated_at?: string | null; debt_month?: string | null;
+  mono_account_id?: string | null; balance_updated_at?: string | null; bank_checked_at?: string | null; debt_month?: string | null;
   min_spend?: number | string | null; min_spend_fee?: number | string | null;
   debt_months?: [string, number][]; // кошики боргу за місяцем (п. 12), ставить deriveAccounts
 };
@@ -68,9 +69,10 @@ export function deriveAccounts(accounts: Account[], txs: AccTx[]): Account[] {
  return (accounts||[]).map(a=>{
   const out={...a};if(a.mono_account_id||a.id==null||!a.balance_updated_at)return out;
   const since=Date.parse(a.balance_updated_at);if(!Number.isFinite(since))return out;
+  const checked=bankCheckDay(a);
   let balance=num(a.balance),debt=Math.max(0,num(a.debt));
   const bk:Record<string,number>={[String(a.debt_month||a.balance_updated_at).slice(0,7)]:debt};
-  const rows=(txs||[]).filter(t=>t.account_id!=null&&String(t.account_id)===String(a.id)&&Date.parse(t.created_at)>since).slice().sort((x,y)=>Date.parse(x.created_at)-Date.parse(y.created_at)||String(x.id||'').localeCompare(String(y.id||'')));
+  const rows=(txs||[]).filter(t=>t.account_id!=null&&String(t.account_id)===String(a.id)&&Date.parse(t.created_at)>since&&sinceBankCheck(checked,t)).slice().sort((x,y)=>Date.parse(x.created_at)-Date.parse(y.created_at)||String(x.id||'').localeCompare(String(y.id||'')));
   for(const t of rows){const amount=num(t.amount);
    if(a.kind!=='credit'){balance+=t.type==='income'?amount:-amount;continue;}
    if(t.type==='income'){let left=amount;for(const m of Object.keys(bk).sort()){const used=Math.min(left,bk[m]);bk[m]-=used;debt-=used;left-=used;}balance+=left;}
@@ -156,8 +158,8 @@ function expenseCategoryParts(tx: any, categories?: any[]): any[] {
     let excess=sum(Object.values(buckets))-debt;
     if(excess<0)buckets[month]=(buckets[month]||0)-excess;
     if(excess>0)for(const m of Object.keys(buckets).sort().reverse()){const n=Math.min(excess,buckets[m]);buckets[m]-=n;excess-=n;}
-    if(!a.mono_account_id&&a.id!=null&&Number.isFinite(Date.parse(a.balance_updated_at||''))){
-      for(const t of txs){if(String(t.account_id)!==String(a.id)||!(Date.parse(t.created_at)>Date.parse(a.balance_updated_at!)))continue;const amount=Math.max(0,cents(t.amount));
+    if(!a.mono_account_id&&a.id!=null&&Number.isFinite(Date.parse(a.balance_updated_at||''))){const checked=bankCheckDay(a);
+      for(const t of txs){if(String(t.account_id)!==String(a.id)||!(Date.parse(t.created_at)>Date.parse(a.balance_updated_at!))||!sinceBankCheck(checked,t))continue;const amount=Math.max(0,cents(t.amount));
         if(a.kind!=='credit'){balance=safe(balance+(t.type==='income'?amount:-amount));continue;}
         if(t.type==='income'){let left=amount;for(const m of Object.keys(buckets).sort()){const n=Math.min(left,buckets[m]);buckets[m]-=n;left-=n;debt-=n;}balance=safe(balance+left);}
         else{const own=Math.min(Math.max(0,balance),amount);balance-=own;const borrowed=amount-own;const m=txDate(t).slice(0,7);buckets[m]=(buckets[m]||0)+borrowed;debt=safe(debt+borrowed);}
@@ -297,9 +299,9 @@ function expenseCategoryParts(tx: any, categories?: any[]): any[] {
   const rolePlan=monthlyPeriodBudget([],asof,asof,monthlyOptions),savingsIds=new Set(rolePlan.savingsCategoryIds),debtIds=new Set(rolePlan.debtCategoryIds);
   const actualCardRepayment=(target:any,rows:any[],original:any[],effective:any[])=>{
  const raw=original.find(a=>String(a.id)===String(target.account_id)),current=effective.find(a=>String(a.id)===String(target.account_id));if(!raw||!current)return 0;
- const time=(t:any)=>Date.parse(t.created_at||String(t.date)+'T00:00:00Z'),ordered=rows.filter(t=>String(t.account_id)===String(target.account_id)).slice().sort((a,b)=>time(a)-time(b)||String(a.id??'').localeCompare(String(b.id??''))),at=ordered.indexOf(target),stamp=Date.parse(raw.balance_updated_at||'');
+ const time=(t:any)=>Date.parse(t.created_at||String(t.date)+'T00:00:00Z'),ordered=rows.filter(t=>String(t.account_id)===String(target.account_id)).slice().sort((a,b)=>time(a)-time(b)||String(a.id??'').localeCompare(String(b.id??''))),at=ordered.indexOf(target),stamp=Date.parse(raw.balance_updated_at||''),checked=bankCheckDay(raw);
  let debt=Math.max(0,Math.round((Number(raw.debt)||0)*100)),own=Math.max(0,Math.round((Number(raw.balance)||0)*100));
- if(!raw.mono_account_id&&Number.isFinite(stamp)&&time(target)>stamp){for(const t of ordered.slice(0,at)){if(Number.isFinite(stamp)&&time(t)<=stamp)continue;const n=Math.max(0,Math.round((Number(t.amount)||0)*100));if(t.type==='income'){const cut=Math.min(debt,n);debt-=cut;own+=n-cut;}else{const used=Math.min(own,n);own-=used;debt+=n-used;}}}
+ if(!raw.mono_account_id&&Number.isFinite(stamp)&&time(target)>stamp&&sinceBankCheck(checked,target)){for(const t of ordered.slice(0,at)){if(Number.isFinite(stamp)&&time(t)<=stamp||!sinceBankCheck(checked,t))continue;const n=Math.max(0,Math.round((Number(t.amount)||0)*100));if(t.type==='income'){const cut=Math.min(debt,n);debt-=cut;own+=n-cut;}else{const used=Math.min(own,n);own-=used;debt+=n-used;}}}
  else{let net=Math.round(((Number(current.balance)||0)-(Number(current.debt)||0))*100);for(const t of ordered.slice(at)){const n=Math.max(0,Math.round((Number(t.amount)||0)*100));net+=t.type==='income'?-n:n;}debt=Math.max(0,-net);}
  return Math.min(Math.max(0,Math.round((Number(target.amount)||0)*100)),debt);
 };
@@ -975,9 +977,9 @@ export function nextPeriodPlan(data: NextPeriodInput, asof: string) {
 export function budgetDebtSummary(data:any,asof:string){
  const actualCardRepayment=(target:any,rows:any[],original:any[],effective:any[])=>{
  const raw=original.find(a=>String(a.id)===String(target.account_id)),current=effective.find(a=>String(a.id)===String(target.account_id));if(!raw||!current)return 0;
- const time=(t:any)=>Date.parse(t.created_at||String(t.date)+'T00:00:00Z'),ordered=rows.filter(t=>String(t.account_id)===String(target.account_id)).slice().sort((a,b)=>time(a)-time(b)||String(a.id??'').localeCompare(String(b.id??''))),at=ordered.indexOf(target),stamp=Date.parse(raw.balance_updated_at||'');
+ const time=(t:any)=>Date.parse(t.created_at||String(t.date)+'T00:00:00Z'),ordered=rows.filter(t=>String(t.account_id)===String(target.account_id)).slice().sort((a,b)=>time(a)-time(b)||String(a.id??'').localeCompare(String(b.id??''))),at=ordered.indexOf(target),stamp=Date.parse(raw.balance_updated_at||''),checked=bankCheckDay(raw);
  let debt=Math.max(0,Math.round((Number(raw.debt)||0)*100)),own=Math.max(0,Math.round((Number(raw.balance)||0)*100));
- if(!raw.mono_account_id&&Number.isFinite(stamp)&&time(target)>stamp){for(const t of ordered.slice(0,at)){if(Number.isFinite(stamp)&&time(t)<=stamp)continue;const n=Math.max(0,Math.round((Number(t.amount)||0)*100));if(t.type==='income'){const cut=Math.min(debt,n);debt-=cut;own+=n-cut;}else{const used=Math.min(own,n);own-=used;debt+=n-used;}}}
+ if(!raw.mono_account_id&&Number.isFinite(stamp)&&time(target)>stamp&&sinceBankCheck(checked,target)){for(const t of ordered.slice(0,at)){if(Number.isFinite(stamp)&&time(t)<=stamp||!sinceBankCheck(checked,t))continue;const n=Math.max(0,Math.round((Number(t.amount)||0)*100));if(t.type==='income'){const cut=Math.min(debt,n);debt-=cut;own+=n-cut;}else{const used=Math.min(own,n);own-=used;debt+=n-used;}}}
  else{let net=Math.round(((Number(current.balance)||0)-(Number(current.debt)||0))*100);for(const t of ordered.slice(at)){const n=Math.max(0,Math.round((Number(t.amount)||0)*100));net+=t.type==='income'?-n:n;}debt=Math.max(0,-net);}
  return Math.min(Math.max(0,Math.round((Number(target.amount)||0)*100)),debt);
 };

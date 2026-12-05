@@ -57,7 +57,7 @@ from expense_allocations import expense_category_parts
 #   Старі поля payout, end, obligations, oblSum, oblWhite лишаються.
 import calendar, json, math, re, sys
 from monthly_settings import normalize_monthly_budgets
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 
 def salary_period_amount(cfg, y, m, lo, hi, fixed):
@@ -97,6 +97,29 @@ def parse_ts(s):
         s = s[:-1] + '+00:00'
     t = datetime.fromisoformat(s)
     return t.replace(microsecond=t.microsecond // 1000 * 1000)
+
+
+def bank_check_day(a):
+    """День звірки рахунку з банком за Києвом (YYYY-MM-DD) або ''. Двійник bankCheckDay з _shared/bank-check.ts.
+    Літній час ЄС без бази часових поясів: остання неділя березня 01:00 UTC до останньої неділі жовтня 01:00 UTC."""
+    v = a.get('bank_checked_at') if a else None
+    if not v:
+        return ''
+    try:
+        t = parse_ts(v)
+    except (ValueError, TypeError):
+        return ''
+    u = t.replace(tzinfo=timezone.utc) if t.tzinfo is None else t.astimezone(timezone.utc)
+    def last_sunday(month):
+        d = datetime(u.year, month, 31, 1, tzinfo=timezone.utc)
+        return d - timedelta(days=(d.weekday() + 1) % 7)
+    summer = last_sunday(3) <= u < last_sunday(10)
+    return (u + timedelta(hours=3 if summer else 2)).date().isoformat()
+
+
+def since_bank_check(day, t):
+    """Операція входить у похідний залишок: рахунок не звіряли або дата операції не раніша за день звірки."""
+    return not day or str(t.get('date') or t.get('created_at') or '')[:10] >= day
 
 
 def week_day(f):
@@ -142,7 +165,8 @@ def derive_accounts(accounts, txs):
         except ValueError: continue
         balance, debt = float(a.get('balance') or 0), max(0, float(a.get('debt') or 0))
         buckets = {str(a.get('debt_month') or a['balance_updated_at'])[:7]: debt}
-        rows = sorted([t for t in txs or [] if t.get('account_id') is not None and str(t['account_id']) == str(a['id']) and parse_ts(t['created_at']) > since], key=lambda t: (parse_ts(t['created_at']), str(t.get('id') or '')))
+        checked = bank_check_day(a)
+        rows = sorted([t for t in txs or [] if t.get('account_id') is not None and str(t['account_id']) == str(a['id']) and parse_ts(t['created_at']) > since and since_bank_check(checked, t)], key=lambda t: (parse_ts(t['created_at']), str(t.get('id') or '')))
         for t in rows:
             amount = float(t.get('amount') or 0)
             if a.get('kind') != 'credit':
@@ -383,8 +407,9 @@ def finance_projection(data, options):
             try: since=parse_ts(a['balance_updated_at'])
             except ValueError: since=None
             if since is not None:
+                checked=bank_check_day(a)
                 for t in txs:
-                    if sid(t.get('account_id'))!=sid(a['id']) or parse_ts(t['created_at'])<=since: continue
+                    if sid(t.get('account_id'))!=sid(a['id']) or parse_ts(t['created_at'])<=since or not since_bank_check(checked,t): continue
                     amount=max(0,cents(t.get('amount')))
                     if a.get('kind')!='credit':
                         balance=safe(balance+(amount if t.get('type')=='income' else -amount)); continue
@@ -564,9 +589,10 @@ def finance_projection(data, options):
         try: stamp=parse_ts(raw['balance_updated_at']).timestamp() if raw.get('balance_updated_at') else None
         except (ValueError, TypeError): stamp=None
         debt=max(0,cents(raw.get('debt'))); balance=max(0,cents(raw.get('balance')))
-        if not raw.get('mono_account_id') and stamp is not None and time(target)>stamp:
+        checked=bank_check_day(raw)
+        if not raw.get('mono_account_id') and stamp is not None and time(target)>stamp and since_bank_check(checked,target):
             for t in ordered[:at]:
-                if stamp is not None and time(t)<=stamp: continue
+                if stamp is not None and time(t)<=stamp or not since_bank_check(checked,t): continue
                 n=max(0,cents(t.get('amount')))
                 if t.get('type')=='income':
                     cut=min(debt,n); debt-=cut; balance+=n-cut
