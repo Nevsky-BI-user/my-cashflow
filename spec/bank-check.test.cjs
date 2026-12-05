@@ -226,6 +226,8 @@ test('застосунок: «У банку зараз» пише через set
  assert.doesNotMatch(line('const reconcileAcc=async function(a)'),/bank_checked_at/);
  assert.match(line('const saveAccount=async function()'),/row\.bank_checked_at=row\.balance_updated_at/);
  assert.match(html,/!p\.a\.mono_account_id&&p\.onBank\?h\(BankNow,/);
+ // бойове читання рахунків бере всі колонки, тож нове поле доходить до рушія без окремого переліку
+ assert.equal((html.match(/from\('accounts'\)\.select\(/g)||[]).length,1);assert.match(html,/from\('accounts'\)\.select\('\*'\)/);
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  assert.match(html,/const APP_VER = 'v237'/);assert.match(sw,/const CACHE = 'cashflow-v237'/);
 });
@@ -262,4 +264,25 @@ test('bankDebtMonth: найстарший кошик боргу, але не р�
  assert.equal(f({debt_months:[['2026-09',100],['2026-10',50]]}),'2026-09-01');
  assert.equal(f({debt_month:'2026-10-01',debt_months:[['2026-09',100]]}),'2026-10-01');
  assert.equal(f({debt_month:'2026-08-01',debt_months:[['2026-09',100]]}),'2026-09-01');
+});
+
+// серверні файли, що читають мітку балансу: новий файл у переліку означає перевірити, чи не рахує він залишок рахунку повз правило
+test('мітку балансу на сервері читають лише відомі файли',()=>{
+ const dir=path.join(root,'supabase/functions'),found=[];
+ const walk=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const f=path.join(d,e.name);if(e.isDirectory())walk(f);else if(e.name.endsWith('.ts')&&fs.readFileSync(f,'utf8').includes('balance_updated_at'))found.push(path.relative(dir,f).split(path.sep).join('/'));}};
+ walk(dir);
+ assert.deepEqual(found.sort(),[
+  '_shared/bot-data.ts',        // читає колонки рахунку для рушія, разом із bank_checked_at
+  '_shared/bot-reports.ts',     // histOf: операції без рахунку після найранішої мітки (правило звірки їх не стосується)
+  '_shared/bot-status.ts',      // межа вікна завантаження операцій; рахунки читає всіма колонками
+  '_shared/budget.ts',          // рушій, під запобіжником вище
+  '_shared/family-status.ts',   // віддає мітку як є
+  '_shared/finance-message.ts', // віддає мітку як є
+  '_shared/freshness.ts',       // давність запису, не залишок
+  '_shared/mono-accounts.ts',   // рахунки Monobank
+  '_shared/mono-refresh.ts',    // рахунки Monobank
+  '_shared/own-history.ts',     // рушій, під запобіжником вище
+ ]);
+ assert.match(fs.readFileSync(path.join(dir,'_shared/bot-data.ts'),'utf8'),/balance_updated_at,bank_checked_at/);
+ assert.match(fs.readFileSync(path.join(dir,'_shared/bot-status.ts'),'utf8'),/from\('accounts'\)\.select\('\*'\)/);
 });

@@ -93,6 +93,21 @@ def _actions(page, sheet, stamp):
     check(g['row']['t'] >= g['amounts']['b'] - 1 and g['edit']['t'] >= g['row']['b'] - 1, f'{w}: ряд дій накладається на суми чи «Редагувати»: {g}')
 
 
+def _row(sheet):
+    """Ліві краї дій ряду (кнопки й дата звірки) і їхній верх від рядка сум: аркуш росте разом із формою, тож верх екрана не мірило."""
+    return sheet.evaluate("s=>{const y=s.querySelector('.account-amounts').getBoundingClientRect().top;return [...s.querySelector('.account-history-actions').querySelectorAll(':scope>.bank-now>*,:scope>button')].map(e=>{const b=e.getBoundingClientRect();return [e.textContent.trim(),Math.round(b.left*10)/10,Math.round((b.top-y)*10)/10]})}")
+
+
+def _steady(page, sheet, before):
+    """Сталі елементи не зсуваються: з відкритою формою дії ряду стоять там само, що й із закритою."""
+    after = _row(sheet)
+    w = page.viewport_size['width']
+    check(len(after) == len(before) and all(a[0] == b[0] and abs(a[1] - b[1]) <= 1 and abs(a[2] - b[2]) <= 1 for a, b in zip(after, before)),
+          f'{w}: дії ряду зсунулись після відкриття форми: було {before}, стало {after}')
+    g = sheet.evaluate("s=>{const r=e=>e.getBoundingClientRect(),a=r(s.querySelector('.account-history-actions .bank-now-open')),f=r(s.querySelector('.bank-now-form')),e=r(s.querySelector('.account-history-edit'));return {row:a.bottom,form:[f.top,f.bottom],edit:e.top}}")
+    check(g['form'][0] >= g['row'] - 1 and g['edit'] >= g['form'][1] - 1, f'{w}: форма накладається на ряд дій чи «Редагувати рахунок»: {g}')
+
+
 def _widths(page, sheet, stamp):
     mobile = page.viewport_size['width'] < 1024
     for width in ((375,) if mobile else (1280, 1440, 1920)):
@@ -144,7 +159,9 @@ def debit(page):
     _widths(page, sheet, False)
     hgt = opener.evaluate('e=>e.getBoundingClientRect().height')
     check(hgt >= 44, f'«У банку зараз» нижча за 44 px: {hgt}')
+    row0 = _row(sheet)
     opener.click()
+    _steady(page, sheet, row0)
     form = sheet.locator('.bank-now-form')
     check(form.count() == 1, 'форма «У банку зараз» не відкрилась')
     save = form.locator('.bank-now-save')
@@ -246,7 +263,9 @@ def new_debt(page):
     form.locator('.bank-now-save').click()
     page.wait_for_timeout(400)
     check(_amounts(sheet) == (30000, 0), f'після запису без боргу: {_amounts(sheet)}')
+    row0 = _row(sheet)
     sheet.locator('.bank-now-open').click()
+    _steady(page, sheet, row0)
     form.locator('input').nth(0).fill('0')
     check(form.locator('.bank-now-month').count() == 0, 'місяць боргу питають до введення боргу')
     form.locator('input').nth(1).fill('1 500')
@@ -276,7 +295,9 @@ def credit(page):
     sheet = _open(page, 'ПриватБанк')
     own0, debt0 = _amounts(sheet)
     _widths(page, sheet, False)
+    row0 = _row(sheet)
     sheet.locator('.bank-now-open').click()
+    _steady(page, sheet, row0)
     form = sheet.locator('.bank-now-form')
     ins = form.locator('input')
     check(ins.count() == 2, f'для кредитної картки полів {ins.count()}, очікували 2')
