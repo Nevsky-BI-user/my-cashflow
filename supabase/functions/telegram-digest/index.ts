@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
   // v186: залишок бюджету періоду на день, як звіт «Бюджет»
   let budget = null;
   try { budget = budgetModel(d.projection, d.txs, d.cats, d.today, d.input, d.accounts); } catch (e) { console.error('digest: budget failed', (e as Error)?.message); }
-  const digest = formatDigest(d.projection, d.credits, d.txs, d.today, budget)+(advice?'\n\n'+advice:'');
+  const digest = formatDigest(d.projection, d.credits, d.txs, d.today, budget, d.accounts)+(advice?'\n\n'+advice:'');
   const due = dueTomorrow(d.projection, d.fixed, d.credits, d.today);
   // Картинка одна на всі чати; не вийшло, тоді текст як раніше
   const rich = richReport(digest);

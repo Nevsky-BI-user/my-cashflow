@@ -403,9 +403,21 @@ test('unrelated documents and invalid or oversized image files never call OCR or
     {file_id:'image',mime_type:'image/jpeg'},{file_id:'image',mime_type:'image/png',file_size:-1}]){
     const pending=entry('income','image');const h=harness({pending});await h.send(null,{document});
     assert.equal(h.state.rows.length,0);assert.equal(h.state.requests.length,0);assert.deepEqual(h.state.pending,pending);
-    if(document.mime_type==='application/pdf')assert.equal(h.state.messages.length,0);
+    if(document.mime_type==='application/pdf')assert.deepEqual(h.state.messages.map(m=>m.text),[STATEMENT_FILE_REPLY]);
     else assert.match(h.state.messages.at(-1).text,/до 20 МБ/);
   }
+});
+// Файл виписки: дозволений чат отримує відповідь, чужий і груповий чат не отримують нічого
+const STATEMENT_FILE_REPLY='Файли виписок поки не приймаю. Надішліть скриншот операцій із застосунку банку: розберу до 20 операцій за раз.';
+test('statement file gets a short reply only in the allowed private chat',async()=>{
+  const document={file_id:'statement',mime_type:'application/pdf',file_size:2048,file_name:'vypyska.pdf'};
+  const own=harness();await own.send(null,{document});
+  assert.deepEqual(own.state.messages.map(m=>m.text),[STATEMENT_FILE_REPLY]);
+  assert.equal(own.state.rows.length,0);assert.equal(own.state.requests.length,0);assert.equal(own.state.writes,0);
+  const stranger=harness({unlinked:true});await stranger.send(null,{document,from:{id:2},chat:{id:2,type:'private'}});
+  const group=harness();await group.send(null,{document,chat:{id:-100,type:'group'}});
+  const wrongSecret=harness();await wrongSecret.send(null,{document,secret:'wrong'});
+  for(const h of [stranger,group,wrongSecret]){assert.equal(h.state.messages.length,0);assert.equal(h.state.rows.length,0);assert.equal(h.state.writes,0);}
 });
 test('OCR, storage and insert failures keep image mode with retry keyboard',async()=>{
   for(const option of ['ocrError','uploadError','insertError']){
