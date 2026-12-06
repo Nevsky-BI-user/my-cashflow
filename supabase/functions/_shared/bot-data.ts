@@ -50,7 +50,7 @@ export async function loadMonthlyBudgets(sb:any){
 
 export async function loadFinance(sb: any, today: string): Promise<FinanceData> {
   const [acc, fix, cred, sal, cats] = await Promise.all([
-    sb.from('accounts').select('id,name,bank,kind,balance,debt,credit_limit,debt_month,active,mono_account_id,balance_updated_at,min_spend,min_spend_fee')
+    sb.from('accounts').select('id,name,bank,kind,balance,debt,credit_limit,debt_month,active,mono_account_id,balance_updated_at,bank_checked_at,min_spend,min_spend_fee')
       .eq('active', true).order('sort_order', { ascending: true }).order('id', { ascending: true }),
     sb.from('fixed_payments').select('id,name,amount,day_of_month,month_of_year,period,weekday,bank,type,active,credit_ok,variable,end_date').eq('active', true),
     sb.from('credits').select('id,name,monthly_amount,payment_day,start_year,start_month,total_payments,credit_ok,source'),
