@@ -201,7 +201,7 @@ test('усі місця похідного залишку рахунку зас�
 
 test('міграція 57: копія для CLI дослівна, поле необовʼязкове, запис звірки одним оператором, переказ із тим самим правилом',()=>{
  const sql=fs.readFileSync(path.join(root,'57-bank-checked-at.sql'),'utf8');
- assert.equal(sql,fs.readFileSync(path.join(root,'supabase/migrations/20261206090000_bank_checked_at.sql'),'utf8'));
+ assert.equal(sql,fs.readFileSync(path.join(root,'supabase/migrations/20261206075301_bank_checked_at.sql'),'utf8'));
  assert.match(sql,/alter table public\.accounts add column if not exists bank_checked_at timestamptz;/);
  const fn=sql.slice(sql.indexOf('create or replace function public.set_bank_balance('),sql.indexOf('end $$;'));
  assert.match(fn,/security invoker/);assert.doesNotMatch(fn,/security definer/i);
