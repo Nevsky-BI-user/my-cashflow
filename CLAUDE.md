@@ -388,6 +388,8 @@ if(!ok)process.exit(1);
 python spec/run.py
 ```
 
+Ворота розкладки: `.venv/Scripts/python.exe spec/layout_gate.py --fixture dense [--only <вкладка>] [--widths 1440]`
+
 **Крок 7 — Візуальна перевірка:**
 ```bash
 npx live-server --port=8080 --no-browser &

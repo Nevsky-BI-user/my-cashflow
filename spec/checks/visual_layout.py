@@ -9,8 +9,8 @@ OUT = ROOT / 'spec/.out'
 
 
 def overview_plot_minimum(height):
-    """Затверджені висоти графіка після перерозподілу простору між картками."""
-    return 110 if height <= 780 else 130 if height < 900 else 150 if height < 1000 else 260 if height < 1200 else 360
+    """Мінімальна висота графіка Огляду. v242: власник 13.11.2026, «діаграма не вища за 150-180 px», тож вище 1000 px екрана мінімум 150, а не 260/360."""
+    return 110 if height <= 780 else 130 if height < 900 else 150
 PALETTE = ['--bg', '--html-bg', '--card', '--card2', '--border', '--border2', '--text', '--text2', '--head', '--muted', '--muted2', '--indigo', '--blue', '--green', '--green-t', '--red', '--red-t', '--yellow', '--yellow-t', '--shadow', '--acc-bg', '--inc-bg', '--exp-bg', '--debt-bg']
 LIQUID_PALETTE = {'--bg':'#e7f0f4','--html-bg':'#e7f0f4','--card':'#fff','--card2':'#f7fafb','--border':'#d8e3e7','--border2':'#e8eef1','--text':'#253744','--text2':'#253744','--head':'#142a36','--muted':'#526775','--muted2':'#5f7180','--indigo':'#126e70','--blue':'#126e70','--green':'#21754f','--green-t':'#21754f','--red':'#b54149','--red-t':'#b54149','--yellow':'#9b640f','--yellow-t':'#8e5b0b','--shadow':'rgba(30,65,80,.12)','--acc-bg':'#e6f3f1'}
 DARK_PALETTE = {'--bg':'#0e171e','--html-bg':'#0b131a','--card':'#16222c','--card2':'#1d2e3a','--border':'#3b4f5d','--border2':'#2d414e','--text':'#e4edf0','--text2':'#e7eff4','--head':'#f0f6f8','--muted':'#b1c0ca','--muted2':'#9db0bd','--indigo':'#70cfca','--blue':'#70cfca','--green':'#72d5a0','--green-t':'#8ee0b5','--red':'#f78f95','--red-t':'#ffadb2','--yellow':'#e5bf75','--yellow-t':'#f3cd87','--shadow':'rgba(0,0,0,.35)','--acc-bg':'#203f45'}
