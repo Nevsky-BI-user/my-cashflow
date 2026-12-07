@@ -1,14 +1,14 @@
 // Оновлення балансів рахунків Monobank з client-info. Спільне для двох функцій:
 // mono-balance (застосунок, JWT користувача з whitelist) і mono-refresh (pg_cron без застосунку, секрет із Vault).
 // Клієнт Supabase, fetch і фонове очікування передаються ззовні: модуль перевіряють node-тести без мережі.
-import { migratedMonoAccount, monoBalancePatch, newMonoAccountRow, statementRows, unlinkedMonoCards } from './mono-accounts.ts';
+import { migratedMonoAccount, monoBalancePatch, monoCardType, newMonoAccountRow, statementRows, unlinkedMonoCards } from './mono-accounts.ts';
 import { pairMonoTransfer } from './mono-transfer.ts';
 
 // Ліміт Monobank: 1 запит client-info на 60 секунд на токен
 export const FRESH_MS = 60_000;
 const UAH = 980;
 
-export const ACC_COLS = 'id, name, balance, debt, credit_limit, balance_updated_at, mono_account_id';
+export const ACC_COLS = 'id, name, balance, debt, credit_limit, balance_updated_at, mono_account_id, mono_type';
 
 export const view = (a: any) => ({
   id: a.id,
@@ -115,6 +115,9 @@ export async function refreshMonoAccounts(d: MonoRefreshDeps): Promise<MonoRefre
       let patch: any;
       try { patch = monoBalancePatch(matches[0]); }
       catch { errors.push({ account_id: acc.id, reason: 'invalid_mono_balance' }); accounts.push(view(acc)); continue; }
+      // Тип картки з банку дописується тим самим оновленням: порожній чи інший. Без типу від банку поле не чіпаємо
+      const type = monoCardType(matches[0]);
+      if (type && type !== acc.mono_type) patch.mono_type = type;
       const { data: updated, error: updateErr } = await sb.from('accounts').update(patch).eq('id', acc.id).eq('user_id', profile.id).select(ACC_COLS).single();
       if (updateErr) { errors.push({ account_id: acc.id, reason: 'update_failed' }); accounts.push(view(acc)); }
       else accounts.push(view(updated));

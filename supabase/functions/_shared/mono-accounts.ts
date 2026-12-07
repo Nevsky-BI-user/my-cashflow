@@ -56,6 +56,11 @@ const MONO_TYPE_NAME: Record<string, string> = {
   black: 'Чорна', white: 'Біла', platinum: 'Platinum', iron: 'Iron', yellow: 'Дитяча', eAid: 'єПідтримка', madeInUkraine: 'Зроблено в Україні',
 };
 export const monoCardName = (card: any) => 'Monobank' + (MONO_TYPE_NAME[card?.type] ? ' ' + MONO_TYPE_NAME[card.type] : '');
+// Тип картки, як його повертає Monobank (accounts[].type); той самий перелік, що в check міграції 59.
+// Колір картки в застосунку йде від типу (рішення власника 07.12.2026). Тип береться лише з банку:
+// невідомий чи відсутній дає null, з назви рахунку не виводиться
+export const MONO_TYPES = ['black', 'white', 'platinum', 'iron', 'fop', 'yellow', 'eAid', 'madeInUkraine'];
+export const monoCardType = (card: any): string | null => typeof card?.type === 'string' && MONO_TYPES.includes(card.type) ? card.type : null;
 // Останні 4 цифри лише коли всі маски картки мають один і той самий кінець
 export function monoCardLast4(card: any): string | null {
   const s = [...new Set((card?.maskedPan || []).map((p: string) => String(p).slice(-4)).filter((v: string) => /^\d{4}$/.test(v)))];
@@ -70,6 +75,6 @@ export function unlinkedMonoCards(cards: any[], linkedIds: string[]) {
 // Власник (owner) лишається порожнім. Історія за 31 день дотягується пізніше (mono_history_since).
 export function newMonoAccountRow(card: any, userId: string, sortOrder: number, nowMs: number) {
   return { ...monoBalancePatch(card), user_id: userId, name: monoCardName(card), bank: 'mono', kind: card.creditLimit > 0 ? 'credit' : 'debit',
-    currency: 'UAH', color: '#111827', active: true, sort_order: sortOrder, card_last4: monoCardLast4(card),
+    currency: 'UAH', color: '#111827', active: true, sort_order: sortOrder, card_last4: monoCardLast4(card), mono_type: monoCardType(card),
     mono_history_since: new Date(nowMs - 31 * 86400_000).toISOString() };
 }
