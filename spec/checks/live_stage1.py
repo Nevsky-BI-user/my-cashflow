@@ -47,7 +47,8 @@ def _new_expense(page):
 def last_account(page):
     """Після витрати з рахунку X наступна нова витрата має X обраним; дохід як раніше бере зарплатний рахунок."""
     _new_expense(page)
-    check(page.locator(SEL).count() == 0, 'без збереженого рахунку щось обрано наперед')
+    # хвиля 2: без збереженого рахунку вибрано найчастіший ручний
+    check(page.locator(SEL).count() == 1, 'без збереженого рахунку не вибрано найчастіший')
     page.locator(ADD + ' .amt-in').fill('123')
     page.locator(ADD + ' button', has_text='Продукти').first.click()
     acc = page.locator(ADD + ' .acc-seg button').nth(1)
@@ -70,11 +71,12 @@ def last_account(page):
 
 
 def missing_account(page):
-    """last_acc, якого немає серед активних ручних рахунків (тут monobank і вигаданий): нічого не обрано."""
+    """last_acc, якого немає серед активних ручних рахунків (тут monobank і вигаданий): не підставляється, вибрано найчастіший ручний."""
     for bad in ('l3', 'no-such-account'):
         page.evaluate("v=>localStorage.setItem(LAST_ACC_KEY,v)", bad)
         _new_expense(page)
-        check(page.locator(SEL).count() == 0, f'last_acc={bad}: обрано рахунок, якого не можна підставити')
+        sel = page.locator(SEL)
+        check(sel.count() == 1 and sel.get_attribute('data-acc') not in ('l3', 'no-such-account'), f'last_acc={bad}: обрано рахунок, якого не можна підставити')
         page.keyboard.press('Escape')
         page.wait_for_timeout(300)
 

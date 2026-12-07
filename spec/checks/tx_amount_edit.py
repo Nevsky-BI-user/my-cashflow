@@ -80,7 +80,7 @@ def desktop(page):
 def mobile(page):
     setup(page)
     page.locator('.panel.p-flow div', has_text='Synthetic manual shop').last.click()
-    sheet = page.locator('.overlay .sheet', has_text='Транзакція')
+    sheet = page.locator('.overlay .sheet', has_text='Операція')
     sheet.wait_for()
     edit(page, sheet, 'телефон 375')
     g = page.evaluate("()=>{const r=document.querySelector('.overlay .sheet').getBoundingClientRect();return[...document.querySelectorAll('.tx-amt-edit *')].every(e=>{const b=e.getBoundingClientRect();return b.right<=r.right+0.5&&b.left>=r.left-0.5})}")

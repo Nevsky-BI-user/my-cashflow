@@ -26,7 +26,7 @@ def parity(page):
 
 
 def form_account(page):
-    """(б) форма операції: без рахунку витрату не зберегти, Monobank у сегменті не пропонується; дохід бере рахунок зарплати."""
+    """(б) форма операції: рахунок вибрано заздалегідь, Monobank у сегменті не пропонується; дохід бере рахунок зарплати."""
     freeze(page, DAY)
     page.keyboard.press('KeyN')
     page.wait_for_timeout(400)
@@ -38,11 +38,12 @@ def form_account(page):
     check(len(names) >= 2, f'у сегменті рахунків {names}')
     check('l3' not in accs and not any('mono' in n.lower() for n in names), f'Monobank у сегменті рахунків: {names} {accs}')
     save = dlg.locator('.tx-save')
-    check(save.is_disabled(), '«Зберегти» активне без рахунку для витрати')
-    check(dlg.locator('.acc-seg [aria-pressed=true]').count() == 0, 'рахунок витрати вибрано за замовчуванням')
+    check(save.is_disabled(), '«Зберегти» активне без суми')
+    # хвиля 2: ручний рахунок вибрано заздалегідь (єдиний, останній чи найчастіший), не Monobank
+    pre = dlg.locator('.acc-seg [aria-pressed=true]')
+    check(pre.count() == 1 and pre.get_attribute('data-acc') != 'l3', 'ручний рахунок витрати не вибрано заздалегідь')
     seg.first.click()
     page.wait_for_timeout(150)
-    check(not save.is_disabled(), '«Зберегти» не активувалось після вибору рахунку')
     check(dlg.locator('.acc-seg [aria-pressed=true]').count() == 1, 'вибраний рахунок не позначено')
     shot(page, 'money-form-1280.jpg', full=False)
 
