@@ -156,7 +156,7 @@ def version(page):
     """Версії sw.js і застосунку узгоджені; відкладена картка розподілу та монета відсутні."""
     html = (ROOT / 'index.html').read_text(encoding='utf-8')
     sw = (ROOT / 'sw.js').read_text(encoding='utf-8')
-    app = re.search(r"APP_VER='(v[0-9]+)'", html)
+    app = re.search(r"APP_VER\s*=\s*'(v[0-9]+)'", html)
     cache = re.search(r"const CACHE = 'cashflow-(v[0-9]+)'", sw)
     check(app and cache and app.group(1) == cache.group(1), 'версії застосунку й кешу не збігаються')
     check('assets/coin' not in sw and 'assets/coin' not in html, 'файли монети в ASSETS або в index.html')

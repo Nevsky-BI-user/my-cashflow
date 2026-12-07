@@ -51,7 +51,7 @@ def mock_save(page):
     def patch(route):
         response = route.fetch()
         body = response.text()
-        marker = 'const saveTx=async()=>{'
+        marker = 'const saveTx=function(){'
         check(body.count(marker) == 1, 'не знайдено saveTx для фікстури')
         body = body.replace(marker, marker + "const sb=window.__integrityDb;"
                             "const session={user:{id:'synthetic-user'}};const reloadTx=()=>{};")
@@ -62,7 +62,7 @@ def mock_save(page):
     page.evaluate("""()=>{
       window.__writes=[];window.__pending=[];
       window.__integrityDb={from(table){if(table!=='transactions')throw Error('unexpected table');
-        return{insert(row){window.__writes.push(row);return new Promise((resolve,reject)=>window.__pending.push({resolve,reject}))}}}};
+        return{insert(row){window.__writes.push(row);const p=new Promise((resolve,reject)=>window.__pending.push({resolve,reject}));return{select:()=>p}}}}};
     }""")
     page.keyboard.press('n')
     tx = dialog(page, 'Нова операція')
@@ -82,7 +82,7 @@ def repeat_enter(page):
     page.wait_for_timeout(150)
     count = page.evaluate('window.__writes.length')
     check(count == 1, f'повтор Enter записав {count} операцій замість однієї')
-    page.evaluate("window.__pending.splice(0).forEach(p=>p.resolve({error:null}))")
+    page.evaluate("window.__pending.splice(0).forEach(p=>p.resolve({data:[{id:1}],error:null}))")
     tx.wait_for(state='hidden')
 
 
@@ -97,20 +97,25 @@ def clicks_and_retry(page):
     tx.locator('.amt-in').fill('321')
     page.evaluate("""()=>{const b=document.querySelector('.tx-save');b.click();b.click();}""")
     page.wait_for_function('window.__writes.length === 1')
-    check(tx.locator('.tx-save').is_disabled(), 'кнопка активна під час запису')
+    # хвиля 2: оптимістично, форма закривається одразу; помилка відкриває її з тими самими значеннями
+    tx.wait_for(state='hidden')
+    page.wait_for_timeout(100)
+    check(page.evaluate('window.__writes.length') == 1, 'подвійний клік записав дві операції')
     # Supabase може повернути error або відхилити Promise; обидва шляхи дають retry.
     page.evaluate("window.__pending.shift().resolve({error:{message:'synthetic response error'}})")
-    page.wait_for_function("document.querySelector('.tx-save').disabled === false")
+    tx.wait_for()
     check('synthetic response error' in tx.inner_text(), 'не показано помилку відповіді')
+    check(tx.locator('.amt-in').input_value() == '321', 'після помилки відповіді сума не збереглась')
     tx.locator('.tx-save').click()
     page.wait_for_function('window.__writes.length === 2')
     page.evaluate("window.__pending.shift().reject(new Error('synthetic network error'))")
-    page.wait_for_function("document.querySelector('.tx-save').disabled === false")
+    tx.wait_for()
     check('synthetic network error' in tx.inner_text(), 'не показано помилку мережі')
     tx.locator('.amt-in').press('Enter')
     page.wait_for_function('window.__writes.length === 3')
-    page.evaluate("window.__pending.shift().resolve({error:null})")
-    tx.wait_for(state='hidden')
+    page.evaluate("window.__pending.shift().resolve({data:[{id:1}],error:null})")
+    page.wait_for_timeout(200)
+    check(tx.count() == 0, 'форма відкрилась після успішного запису')
     check(page.evaluate('window.__writes.map(r=>r.amount)') == [321, 321, 321],
           'retry змінив суму операції')
 

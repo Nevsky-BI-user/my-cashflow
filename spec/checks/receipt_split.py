@@ -55,8 +55,8 @@ def split_and_merge(page):
     d.wait_for(state='hidden')
     facts=page.evaluate("budgetRangeFacts(__financeInput.transactions,BCAT,'2026-10-01','2026-11-01','2026-10-08')")
     parent=page.get_by_role('dialog',name='Операція',exact=True)
-    check((parent.get_by_label('Категорія',exact=True) if page.viewport_size['width']>=1024 else parent.locator('select').last).input_value()=='health','merge left old category input')
-    check(parent.get_by_role('button',name='Зберегти',exact=True).is_disabled(),'merge left destructive save enabled')
+    # хвиля 2: категорія чипами; «Зберегти» пише лише опис і дату, тож стару категорію не поверне
+    check(parent.locator('.cchip[aria-pressed=true]').get_attribute('data-cat')=='health','merge left old category input')
     check(facts['byCategory']['health']==100000 and not facts['byCategory'].get('food'),'merge wrong')
     check(page.evaluate('__financeProjection.snapshot.cashCents')==before,'merge changed cash')
 

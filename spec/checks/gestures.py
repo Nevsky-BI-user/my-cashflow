@@ -6,7 +6,7 @@ from helpers import SHOTS, TABS, check, center, go_tab, touch_drag
 HERO = '.p-overview .projection-summary'
 ACTIVE_TAB = "[...document.querySelectorAll('.tab-bar .tab-btn')].findIndex(b=>b.style.color==='var(--indigo)')"
 FAB = "()=>{const b=document.querySelector('button.fab');const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}"
-ADD = '.sheet:has-text("Нова транзакція")'
+ADD = '.sheet:has-text("Нова операція")'
 
 
 def vshot(page, name):
