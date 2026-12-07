@@ -250,7 +250,7 @@ def min_spend_settings(page):
     page.wait_for_timeout(400)
     page.locator('.acc-list .bcard', has_text='Ощадбанк').first.click()
     page.wait_for_timeout(300)
-    dlg = dialog(page, 'Рахунок')
+    dlg = dialog(page, 'Рахунок: Ощадбанк')  # хвиля 3: картка відкриває аркуш рахунку з полями
     check(dlg.count() == 1, 'форма рахунку не відкрилась')
     f = dlg.locator('.acc-ms')
     ft = f.inner_text() if f.count() else ''

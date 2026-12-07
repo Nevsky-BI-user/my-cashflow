@@ -224,12 +224,15 @@ test('застосунок: «У банку зараз» пише через set
  assert.match(bank,/sb\.rpc\('set_bank_balance',\{p_account_id:a\.id,p_balance:balance,p_debt:cr\?debt:null,p_debt_month:dm\}\)/);
  assert.doesNotMatch(bank,/from\('accounts'\)/);
  assert.doesNotMatch(line('const reconcileAcc=async function(a)'),/bank_checked_at/);
- assert.match(line('const saveAccount=async function()'),/row\.bank_checked_at=row\.balance_updated_at/);
- assert.match(html,/!p\.a\.mono_account_id&&p\.onBank\?h\(BankNow,/);
+ // хвиля 3: рядок запису рахунку (новий рахунок і зміни в аркуші) будує accRow
+ assert.match(line('const accRow=function(e)'),/row\.bank_checked_at=row\.balance_updated_at/);
+ // хвиля 3: «У банку зараз» в аркуші рахунку, як і раніше лише для ручних рахунків (не Monobank)
+ assert.match(html,/!a\.mono_account_id&&p\.onBank\?h\('div',\{key:'bank',className:'acct-bank'\},h\('div',\{className:'account-history-actions'\},h\(BankNow,/);
  // бойове читання рахунків бере всі колонки, тож нове поле доходить до рушія без окремого переліку
- assert.equal((html.match(/from\('accounts'\)\.select\(/g)||[]).length,1);assert.match(html,/from\('accounts'\)\.select\('\*'\)/);
+ // хвиля 3: друге читання це архів (active=false); кожне читання рахунків бере всі колонки
+ const reads=html.match(/from\('accounts'\)\.select\([^)]*\)\.eq\('active',(true|false)\)/g)||[];assert.equal((html.match(/from\('accounts'\)\.select\(/g)||[]).length,reads.length);assert.deepEqual(reads.map(r=>r.includes("select('*')")),[true,true]);assert.match(html,/from\('accounts'\)\.select\('\*'\)\.eq\('active',true\)/);
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(html,/const APP_VER = 'v242'/);assert.match(sw,/const CACHE = 'cashflow-v242'/);
+ assert.match(html,/const APP_VER = 'v243'/);assert.match(sw,/const CACHE = 'cashflow-v243'/);
 });
 
 test('bankNum: сума з банку з пробілами й комою, до копійок, без відʼємних і зайвих знаків',()=>{

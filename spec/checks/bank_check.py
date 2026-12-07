@@ -43,8 +43,9 @@ def _open(page, name):
 
 
 def _amounts(sheet):
-    b = sheet.locator('.account-amounts b')
-    return money(b.nth(0).inner_text()), money(b.nth(1).inner_text())
+    # хвиля 3: баланс і борг один раз, на обличчі картки в аркуші (ПК і телефон); точне число з data-exact-amount
+    v = sheet.locator('.acct-face .account-amounts b, .acct-face-m .account-amounts b').evaluate_all("bs=>bs.map(b=>b.getAttribute('data-exact-amount')||b.textContent)")
+    return money(v[0]), money(v[1])
 
 
 def _geometry(page, sheet, fields):
@@ -53,7 +54,7 @@ def _geometry(page, sheet, fields):
       const cs=getComputedStyle(s),pad={l:r(s).l+parseFloat(cs.paddingLeft),r:r(s).r-parseFloat(cs.paddingRight)};
       const ins=[...s.querySelectorAll('.bank-now-fields input')],labs=[...s.querySelectorAll('.bank-now-fields label>small:first-child')],diffs=[...s.querySelectorAll('.bank-now-diff')];
       return {pad,ins:ins.map(r),labs:labs.map(r),diffs:diffs.map(r),font:ins.map(e=>parseFloat(getComputedStyle(e).fontSize)),save:r(s.querySelector('.bank-now-save')),cancel:r(s.querySelector('.bank-now-actions .ck-link')),
-        amounts:[...s.querySelectorAll('.account-amounts>span')].map(r),overflow:s.scrollWidth>s.clientWidth+1,page:document.documentElement.scrollWidth>innerWidth+1}}""")
+overflow:s.scrollWidth>s.clientWidth+1,page:document.documentElement.scrollWidth>innerWidth+1}}""")
     w = page.viewport_size['width']
     check(len(g['ins']) == fields, f'{w}: полів {len(g["ins"])}, очікували {fields}')
     check(not g['overflow'] and not g['page'], f'{w}: форма розширила аркуш або сторінку')
@@ -64,8 +65,6 @@ def _geometry(page, sheet, fields):
             check(abs(rows[0]['t'] - rows[1]['t']) <= 1 and abs(rows[0]['h'] - rows[1]['h']) <= 1, f'{w}: {key} у ряду не на одній лінії: {rows}')
     if fields == 2:
         check(abs(g['ins'][0]['w'] - g['ins'][1]['w']) <= 1, f'{w}: поля різної ширини: {g["ins"]}')
-        # колонки форми стоять під колонками «Баланс» і «Заборгованість»
-        check(all(abs(g['ins'][i]['l'] - g['amounts'][i]['l']) <= 1 for i in (0, 1)), f'{w}: поля не під колонками сум: {g["ins"]} {g["amounts"]}')
     check(abs(g['ins'][0]['l'] - g['pad']['l']) <= 1, f'{w}: перше поле не від лівого краю аркуша: {g["ins"][0]} {g["pad"]}')
     check(all(x['h'] >= 44 for x in g['ins']) and g['save']['h'] >= 44 and g['cancel']['h'] >= 44, f'{w}: ціль дотику менша за 44 px: {g}')
     check(all(f >= 16 for f in g['font']), f'{w}: шрифт поля менший за 16 px (iOS наближає сторінку): {g["font"]}')
@@ -77,25 +76,25 @@ def _actions(page, sheet, stamp):
     g = sheet.evaluate("""s=>{const r=e=>{const b=e.getBoundingClientRect();return {l:b.left,r:b.right,t:b.top,b:b.bottom,h:b.height,x:e.textContent.trim()}};
       const cs=getComputedStyle(s),row=s.querySelector('.account-history-actions'),tx=e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect().left};
       return {pad:{l:r(s).l+parseFloat(cs.paddingLeft),r:r(s).r-parseFloat(cs.paddingRight)},row:r(row),items:[...row.querySelectorAll('button,small')].map(r),
-        amounts:r(s.querySelector('.account-amounts')),edit:r(s.querySelector('.account-history-edit')),text:{bank:tx(row.querySelector('.bank-now-open')),edit:tx(s.querySelector('.account-history-edit')),label:tx(s.querySelector('.account-amounts small')||s.querySelector('.account-amounts span'))},overflow:s.scrollWidth>s.clientWidth+1}}""")
+        amounts:r(s.querySelector('.acct-acts')),edit:r(s.querySelector('.acct-fields>h3')),text:{bank:tx(row.querySelector('.bank-now-open')),edit:tx(s.querySelector('.acct-fields>h3'))},overflow:s.scrollWidth>s.clientWidth+1}}""")
     w = page.viewport_size['width']
     names = [x['x'] for x in g['items']]
     check(names[0] == 'У банку зараз', f'{w}: ряд дій починається не з «У банку зараз»: {names}')
     check(any(x.startswith('звірено ') for x in names) == stamp, f'{w}: дата звірки в ряду дій: {names}, очікували {stamp}')
     check(abs(g['items'][0]['l'] - g['pad']['l']) <= 1, f'{w}: «У банку зараз» не від лівого краю аркуша: {g["items"][0]} {g["pad"]}')
-    check(abs(g['items'][0]['l'] - g['edit']['l']) <= 1, f'{w}: «У банку зараз» і «Редагувати рахунок» з різним лівим краєм: {g["items"][0]} {g["edit"]}')
+    check(abs(g['items'][0]['l'] - g['edit']['l']) <= 1, f'{w}: «У банку зараз» і «Дані рахунку» з різним лівим краєм: {g["items"][0]} {g["edit"]}')
     check(all(x['l'] >= g['pad']['l'] - 1 and x['r'] <= g['pad']['r'] + 1 for x in g['items']) and not g['overflow'], f'{w}: дії поза полями аркуша: {g["items"]} {g["pad"]}')
-    check(max(g['text'].values()) - min(g['text'].values()) <= 1, f'{w}: текст «У банку зараз», «Редагувати рахунок» і підпис «Баланс» з різним лівим краєм: {g["text"]}')
+    check(max(g['text'].values()) - min(g['text'].values()) <= 1, f'{w}: текст «У банку зараз» і «Дані рахунку» з різним лівим краєм: {g["text"]}')
     mid = [(x['t'] + x['b']) / 2 for x in g['items']]
     check(max(mid) - min(mid) <= 1, f'{w}: дії не в одному ряду: {g["items"]}')
     check(all(a['r'] <= b['l'] for a, b in zip(g['items'], g['items'][1:])), f'{w}: дії накладаються: {g["items"]}')
     check(all(x['h'] >= 44 for x in g['items'] if not x['x'].startswith('звірено ')), f'{w}: дія нижча за 44 px: {g["items"]}')
-    check(g['row']['t'] >= g['amounts']['b'] - 1 and g['edit']['t'] >= g['row']['b'] - 1, f'{w}: ряд дій накладається на суми чи «Редагувати»: {g}')
+    check(g['row']['t'] >= g['amounts']['b'] - 1 and g['edit']['t'] >= g['row']['b'] - 1, f'{w}: ряд дій накладається на суми чи «Дані рахунку»: {g}')
 
 
 def _row(sheet):
     """Ліві краї дій ряду (кнопки й дата звірки) і їхній верх від рядка сум: аркуш росте разом із формою, тож верх екрана не мірило."""
-    return sheet.evaluate("s=>{const y=s.querySelector('.account-amounts').getBoundingClientRect().top;return [...s.querySelector('.account-history-actions').querySelectorAll(':scope>.bank-now>*,:scope>button')].map(e=>{const b=e.getBoundingClientRect();return [e.textContent.trim(),Math.round(b.left*10)/10,Math.round((b.top-y)*10)/10]})}")
+    return sheet.evaluate("s=>{const y=s.querySelector('.acct-acts').getBoundingClientRect().bottom;return [...s.querySelector('.account-history-actions').querySelectorAll(':scope>.bank-now>*,:scope>button')].map(e=>{const b=e.getBoundingClientRect();return [e.textContent.trim(),Math.round(b.left*10)/10,Math.round((b.top-y)*10)/10]})}")
 
 
 def _steady(page, sheet, before):
@@ -104,8 +103,8 @@ def _steady(page, sheet, before):
     w = page.viewport_size['width']
     check(len(after) == len(before) and all(a[0] == b[0] and abs(a[1] - b[1]) <= 1 and abs(a[2] - b[2]) <= 1 for a, b in zip(after, before)),
           f'{w}: дії ряду зсунулись після відкриття форми: було {before}, стало {after}')
-    g = sheet.evaluate("s=>{const r=e=>e.getBoundingClientRect(),a=r(s.querySelector('.account-history-actions .bank-now-open')),f=r(s.querySelector('.bank-now-form')),e=r(s.querySelector('.account-history-edit'));return {row:a.bottom,form:[f.top,f.bottom],edit:e.top}}")
-    check(g['form'][0] >= g['row'] - 1 and g['edit'] >= g['form'][1] - 1, f'{w}: форма накладається на ряд дій чи «Редагувати рахунок»: {g}')
+    g = sheet.evaluate("s=>{const r=e=>e.getBoundingClientRect(),a=r(s.querySelector('.account-history-actions .bank-now-open')),f=r(s.querySelector('.bank-now-form')),e=r(s.querySelector('.acct-fields>h3'));return {row:a.bottom,form:[f.top,f.bottom],edit:e.top}}")
+    check(g['form'][0] >= g['row'] - 1 and g['edit'] >= g['form'][1] - 1, f'{w}: форма накладається на ряд дій чи «Дані рахунку»: {g}')
 
 
 def _widths(page, sheet, stamp):
@@ -328,8 +327,7 @@ def credit(page):
     got = [abs(money(x)) for x in card]
     check(got == ([25000, 800000] if mobile else [800000]), f'картка Огляду після запису: {card}')
     sheet = _open(page, 'ПриватБанк')
-    sheet.locator('.account-history-edit').click()
-    page.wait_for_timeout(300)
+    # хвиля 3: поля рахунку в самому аркуші, окремої форми «Редагувати рахунок» немає
     dm = page.evaluate("(()=>{const s=[...document.querySelectorAll('[role=dialog] select')].find(x=>/^\\d{4}-\\d{2}/.test(x.value));return s?s.value.slice(0,7):null})()")
     check(dm == month, f'місяць боргу після звірки: {dm!r}, був {month!r}')
 

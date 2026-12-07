@@ -125,8 +125,14 @@ def main():
     ap.add_argument('--fixture', default='dense', choices=['dense', 'owner', 'demo'])
     ap.add_argument('--only')
     ap.add_argument('--widths')
+    ap.add_argument('--sizes', help='довільні розміри WxH через кому, напр. 1280x720,1280x800; замість SIZES')
     a = ap.parse_args()
-    sizes = [s for s in SIZES if not a.widths or str(s[0]) in a.widths.split(',')]
+    if a.sizes:
+        sizes = [tuple(int(v) for v in x.lower().split('x')) for x in a.sizes.split(',') if x.strip()]
+    else:
+        sizes = [s for s in SIZES if not a.widths or str(s[0]) in a.widths.split(',')]
+    if not sizes:
+        raise SystemExit('layout_gate: жодного розміру не обрано')
     tabs = [t for t in TABS if not a.only or t == a.only]
     OUT.mkdir(parents=True, exist_ok=True)
     from playwright.sync_api import sync_playwright

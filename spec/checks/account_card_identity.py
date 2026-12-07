@@ -21,13 +21,22 @@ def instrument(page):
 
 
 def edit(page, index=0):
+    # хвиля 3: поля наявного рахунку в аркуші картки, без окремої форми
     page.locator('.dv-cards .bcard').nth(index).click()
-    page.locator('.account-history-edit').click()
-    return dialog(page, 'Рахунок')
+    return page.locator('[role=dialog][aria-label^="Рахунок: "]')
 
 
 def save(d):
-    d.get_by_role('button', name='Зберегти', exact=True).click()
+    # новий рахунок: «Зберегти»; аркуш наявного: вихід з поля фіксує текст, Escape закриває аркуш
+    btn = d.get_by_role('button', name='Зберегти', exact=True)
+    if btn.count():
+        btn.click()
+        return
+    d.locator('.acct-fields>h3').click()
+    d.page.wait_for_timeout(200)
+    if d.get_by_role('alert').count() == 0:  # помилка вводу лишає аркуш відкритим з поясненням
+        d.page.keyboard.press('Escape')
+        d.page.wait_for_timeout(200)
 
 
 def identity(page):
