@@ -17,14 +17,14 @@ def _accounts():
     rows = [
         dict(id='l1', name='Ощадбанк', bank='oschad', card_last4='4366', kind='debit', balance=5000, min_spend=15000, min_spend_fee=400, is_salary=True, balance_updated_at=stale),
         dict(id='l2', name='ПриватБанк кредитна', bank='privat', card_last4='0882', kind='credit', balance=0, debt=10000, credit_limit=30000, debt_month=dm.strftime('%Y-%m-%d')),
-        dict(id='l3', name='Monobank · Віталік', bank='mono', card_last4='4388', kind='debit', mono_account_id='m1', balance=14022.22),
-        dict(id='l4', name='Monobank Біла', bank='mono', card_last4='1658', kind='debit', mono_account_id='m2', balance=21590.16),
-        dict(id='l5', name='Monobank · Юля', bank='mono', card_last4='2674', kind='credit', mono_account_id='m3', balance=20351.25, credit_limit=10000),
+        dict(id='l3', name='Monobank · Віталік', bank='mono', card_last4='4388', kind='debit', mono_account_id='m1', mono_type='black', balance=14022.22),
+        dict(id='l4', name='Monobank Біла', bank='mono', card_last4='1658', kind='debit', mono_account_id='m2', mono_type='white', balance=21590.16),
+        dict(id='l5', name='Monobank · Юля', bank='mono', card_last4='2674', kind='credit', mono_account_id='m3', mono_type='black', balance=20351.25, credit_limit=10000),
         dict(id='l6', name='Приват Біла', bank='privat', card_last4='8814', kind='debit', balance=1200),
         dict(id='l7', name='Приват Юля, окремий рахунок для сімейних витрат', bank='privat', card_last4='2369', kind='debit', balance=3400, min_spend=24000, min_spend_fee=600),
         dict(id='l8', name='Готівка', bank='cash', kind='cash', balance=2000),
-        dict(id='l9', name='Monobank Зроблено в Україні', bank='mono', card_last4='2975', kind='debit', mono_account_id='m4', balance=0),
-        dict(id='l10', name='Monobank Зроблено в Україні', bank='mono', card_last4='7129', kind='debit', mono_account_id='m5', balance=0),
+        dict(id='l9', name='Monobank Зроблено в Україні', bank='mono', card_last4='2975', kind='debit', mono_account_id='m4', mono_type='madeInUkraine', balance=0),
+        dict(id='l10', name='Monobank Зроблено в Україні', bank='mono', card_last4='7129', kind='debit', mono_account_id='m5', mono_type='madeInUkraine', balance=0),
     ]
     return [dict(base, sort_order=i, **r) for i, r in enumerate(rows)]
 
