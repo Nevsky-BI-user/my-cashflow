@@ -684,6 +684,19 @@ body::before{background:radial-gradient(ellipse 65% 55% at 8% 0%,color-mix(in sr
 /* нова операція: короткий спалах тла рядка акцентом */
 .tx-flash{animation:tx-flash .6s ease-out}
 @keyframes tx-flash{from{background-color:var(--acc-bg);box-shadow:inset 3px 0 0 var(--indigo)}}
+/* грошовий дощ: оверлей над усім, канвас купюр, сума по центру */
+.money-rain{position:fixed;inset:0;z-index:10000;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .25s ease;overflow:hidden}
+.money-rain.out{opacity:0}
+.money-rain::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 75% 55% at 50% 50%,rgba(6,20,12,.72),rgba(6,20,12,.36) 55%,rgba(6,20,12,.16) 100%);animation:mr-in .25s ease both}
+.money-rain-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.money-rain-lbl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.94);opacity:0;transition:opacity .25s ease,transform .35s cubic-bezier(.2,.9,.25,1.15);text-align:center;color:#fff;pointer-events:none;white-space:nowrap}
+.money-rain-lbl.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+/* розмитий темний овал лише під підписом: білий текст читається й над світлими купюрами (контраст від 4.5) */
+.money-rain-lbl::before{content:'';position:absolute;left:-18%;right:-18%;top:-55%;bottom:-55%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(6,20,12,.8),rgba(6,20,12,.72) 45%,rgba(6,20,12,.45) 72%,rgba(6,20,12,0));filter:blur(8px);will-change:transform}
+.money-rain-sum{font-size:clamp(40px,11vw,76px);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.05;text-shadow:0 2px 24px rgba(0,0,0,.4),0 1px 2px rgba(0,0,0,.35)}
+.money-rain-src{margin-top:8px;font-size:15px;font-weight:500;opacity:.9;text-shadow:0 1px 10px rgba(0,0,0,.5)}
+.money-rain.rm .money-rain-lbl,.money-rain.rm .money-rain-lbl.on{transform:translate(-50%,-50%);transition:opacity .25s ease}
+@keyframes mr-in{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.tx-flash{animation:none}}
 /* Огляд: спільна палітра, ритм і вирівнювання. */
 /* Єдина палітра всіх вкладок, налаштувань і модальних вікон. */
@@ -1633,7 +1646,7 @@ const MO_S=['Січ','Лют','Бер','Кві','Тра','Чер','Лип','Се
 const MO_G=['січ.','лют.','бер.','квіт.','трав.','черв.','лип.','серп.','вер.','жовт.','лист.','груд.'];
 /* згладжена лінія через точки [x,y]: монотонна кубічна інтерполяція (Fritsch-Carlson), без перельотів між точками; плоскі ділянки лишаються плоскими, стрибок займає один крок */
 function smoothD(pts){const n=pts.length;if(!n)return'';const f=function(v){return(Math.round(v*10)/10).toString()};if(n<2)return'M'+f(pts[0][0])+' '+f(pts[0][1]);const d=[],m=[];for(let i=0;i<n-1;i++){const dx=pts[i+1][0]-pts[i][0];d.push(dx?(pts[i+1][1]-pts[i][1])/dx:0)}m.push(d[0]);for(let i=1;i<n-1;i++)m.push(d[i-1]*d[i]<=0?0:(d[i-1]+d[i])/2);m.push(d[n-2]);for(let i=0;i<n-1;i++){if(d[i]===0){m[i]=0;m[i+1]=0;continue}const a=m[i]/d[i],b=m[i+1]/d[i],q=a*a+b*b;if(q>9){const t=3/Math.sqrt(q);m[i]=t*a*d[i];m[i+1]=t*b*d[i]}}let out='M'+f(pts[0][0])+' '+f(pts[0][1]);for(let i=0;i<n-1;i++){const x0=pts[i][0],y0=pts[i][1],x1=pts[i+1][0],y1=pts[i+1][1],hh=(x1-x0)/3;out+=' C'+f(x0+hh)+' '+f(y0+m[i]*hh)+' '+f(x1-hh)+' '+f(y1-m[i+1]*hh)+' '+f(x1)+' '+f(y1)}return out}
-const fmt=n=>n.toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2});const fmtI=n=>Math.round(n).toLocaleString('uk-UA');const APP_VER = 'v239';const fmtK=n=>n>=1000?(n/1000).toFixed(n%1000===0?0:1)+'k':n.toFixed(0);
+const fmt=n=>n.toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2});const fmtI=n=>Math.round(n).toLocaleString('uk-UA');const APP_VER = 'v240';const fmtK=n=>n>=1000?(n/1000).toFixed(n%1000===0?0:1)+'k':n.toFixed(0);
 
 const CREDITS=[{name:'Ланцюжок',amount:3731.88,day:11,sy:2026,sm:3,total:8,color:'#f28b82',src:'mono'},{name:'Навушники',amount:111.07,day:21,sy:2026,sm:2,total:11,color:'#a8d672',src:'mono'},{name:'Lenovo Legion 5 Pro',amount:6133.27,day:24,sy:2026,sm:1,total:15,color:'#7fa8f2',src:'privat'},{name:'Аерогриль',amount:683.25,day:17,sy:2026,sm:3,total:12,color:'#f09ac0',src:'privat'}];
 /* постійні платежі для превʼю без БД: credit_ok true можна платити кредиткою, інші «білі» (лише з власних коштів) */const FIXED_DEMO=[{id:'f1',name:'Оренда',amount:12000,day_of_month:1,type:'payment',color:'#f7a876',active:true,credit_ok:false},{id:'f2',name:'Садочок',amount:3500,day_of_month:10,type:'payment',color:'#f6d06f',active:true,credit_ok:false},{id:'f3',name:'Claude',amount:900,day_of_month:12,type:'payment',color:'#c58af9',active:true,credit_ok:true},{id:'f4',name:'Інтернет',amount:300,day_of_month:15,type:'payment',color:'#7fa8f2',active:true,credit_ok:false},{id:'f5',name:'Підписки',amount:450,day_of_month:18,type:'payment',color:'#f09ac0',active:true,credit_ok:true}];
@@ -3355,6 +3368,154 @@ const TX_FX={t0:Date.now(),base:null,fresh:new Map(),flashed:new WeakSet(),grow:
 function txFresh(list){const now=Date.now();if(!TX_FX.base){if(!list||!list.length)return;TX_FX.base=new Set();(list||[]).forEach(function(t){if(t&&t.id!=null)TX_FX.base.add(String(t.id))});return}
   (list||[]).forEach(function(t){if(!t||t.id==null)return;const k=String(t.id);if(TX_FX.base.has(k)||TX_FX.fresh.has(k))return;const c=Date.parse(t.created_at||'');if(!(c>=TX_FX.t0-5000&&c<=now+60000)){TX_FX.base.add(k);return}TX_FX.fresh.set(k,now);if(t.type==='expense'&&t.category_id!=null){TX_FX.grow={n:TX_FX.grow.n+1,cat:String(t.category_id)}}})}
 function txFlash(){if(!TX_FX.fresh.size)return;const rm=reducedMotion();document.querySelectorAll('[data-tx-id]').forEach(function(el){if(TX_FX.flashed.has(el))return;const f=TX_FX.fresh.get(el.getAttribute('data-tx-id'));if(f==null||Date.now()-f>20000)return;TX_FX.flashed.add(el);if(rm)return;el.classList.add('tx-flash');const off=function(){el.classList.remove('tx-flash')};el.addEventListener('animationend',off,{once:true});setTimeout(off,1000)})}
+/* Грошовий дощ (власник 07.12.2026: «коли було зарахування то при відкритті додатку хай сипляться долари як анімація поверх застосунку»).
+   Нові доходи після мітки цього пристрою (localStorage cf_rain_seen), крім переказів між своїми картками; перший запуск лише ставить мітку */
+const RAIN_KEY='cf_rain_seen';
+/* готові зображення купюр (наприклад 'assets/rain/bill-1.webp'); поки список порожній, купюра малюється кодом. Додаючи файли, внести їх і в ASSETS у sw.js */
+const RAIN_ART=[];
+function rainMark(){try{const v=localStorage.getItem(RAIN_KEY);if(v==null)return null;const n=Number(v);return isFinite(n)?n:null}catch(e){return null}}
+function rainSetMark(ms){try{localStorage.setItem(RAIN_KEY,String(ms))}catch(e){}}
+/* кількість купюр від суми: 6 на будь-яку суму, ще 18 за кожен десятковий порядок понад 100 ₴, межі 6 і 70 (800 ₴: 22, 112 590 ₴: 61) */
+function rainBills(total){return Math.max(6,Math.min(70,Math.round(6+18*Math.log10(Math.max(Number(total)||0,1)/100))))}
+/* вибір нових доходів: type income, без transfer_id, created_at пізніше за мітку, дата операції сьогодні або вчора за Києвом
+   (підвантаження історії Monobank і нова картка пишуть старі операції з created_at = зараз, вони не сиплються); сума в копійках, нова мітка = найпізніший created_at показаних */
+function rainPick(rows,mark,accs){
+ let max=mark,cents=0;const items=[],days=[kyivDay(),kyivDay(new Date(Date.now()-864e5))];
+ (rows||[]).forEach(function(t){if(!t||t.type!=='income'||t.transfer_id!=null||days.indexOf(String(t.date||'').slice(0,10))<0)return;const c=Date.parse(t.created_at||'');if(!(c>mark))return;const a=Math.round(Number(t.amount)*100);if(!(a>0))return;cents+=a;items.push(t);if(c>max)max=c});
+ if(!items.length)return null;
+ let src='';
+ if(items.length===1){const t=items[0],acc=(accs||[]).find(function(a){return a&&String(a.id)===String(t.account_id)});src=[(t.categories&&t.categories.name)||t.description||'',acc&&acc.name||''].filter(Boolean).join(' · ')}
+ else src=items.length+' '+plur(items.length,'зарахування','зарахування','зарахувань');
+ return{total:cents/100,src:src,n:items.length,mark:max,key:'r'+max+':'+cents};
+}
+/* після завантаження даних: лише видима сторінка (дані, що прийшли у фоні, чекають на повернення); без мітки ставить її на зараз і дощу немає (історія не сиплеться) */
+const RAIN_WAIT={fn:null};
+function rainOffer(rows,accs,show){if(RAIN_WAIT.fn){document.removeEventListener('visibilitychange',RAIN_WAIT.fn);RAIN_WAIT.fn=null}
+ if(document.visibilityState==='hidden'){RAIN_WAIT.fn=function(){if(document.visibilityState==='hidden')return;rainOffer(rows,accs,show)};document.addEventListener('visibilitychange',RAIN_WAIT.fn);return}
+ const m=rainMark();if(m==null){rainSetMark(Date.now());return}const r=rainPick(rows,m,accs);if(r){rainSetMark(r.mark);show(r)}}
+/* перевірки: ?rain=<сума> лише у превʼю без БД на локальній адресі */
+function rainTestParam(){try{if(sb||!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return null;const q=new URLSearchParams(location.search),v=Number(q.get('rain'));if(!(v>0))return null;return{total:v,src:q.get('rainsrc')||'',n:1,mark:0,key:'test'}}catch(e){return null}}
+const RAIN_IMG={list:null};
+function rainArt(){if(RAIN_IMG.list||!RAIN_ART.length)return RAIN_IMG.list;RAIN_IMG.list=[];RAIN_ART.forEach(function(src){const im=new Image();im.decoding='async';im.onload=function(){RAIN_IMG.list.push(im)};im.src=src});return RAIN_IMG.list}
+/* одна купюра на офскрін-канвасі (власний дизайн, не копія справжньої): папір із градієнтом, рамки, гільйош, овальний медальйон із $, номінал у кутах, шум паперу; back: зворот без написів */
+function rainBillFace(w,h,k,hue,back,img){
+ const c=document.createElement('canvas');c.width=Math.ceil(w*k);c.height=Math.ceil(h*k);const x=c.getContext('2d');x.scale(k,k);
+ const rr=function(i,r){const a=i,b=i,ww=w-2*i,hh=h-2*i;x.beginPath();x.moveTo(a+r,b);x.arcTo(a+ww,b,a+ww,b+hh,r);x.arcTo(a+ww,b+hh,a,b+hh,r);x.arcTo(a,b+hh,a,b,r);x.arcTo(a,b,a+ww,b,r);x.closePath()};
+ rr(0,3);x.save();x.clip();
+ if(img&&!back){x.drawImage(img,0,0,w,h);x.restore();return c}
+ const ink='hsl('+(hue+8)+',38%,'+(back?'24%':'21%')+')';
+ const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'hsl('+hue+',30%,80%)');g.addColorStop(.45,'hsl('+(hue+4)+',33%,72%)');g.addColorStop(1,'hsl('+(hue+10)+',30%,63%)');x.fillStyle=g;x.fillRect(0,0,w,h);
+ /* шум паперу: детермінований генератор, щоб кадри не мерехтіли */
+ let s=hue*97+(back?7:3);const rnd=function(){s=(s*16807)%2147483647;return s/2147483647};
+ for(let i=0;i<w*h*.25;i++){x.fillStyle=rnd()<.5?'rgba(255,255,255,.07)':'rgba(20,40,25,.06)';x.fillRect(rnd()*w,rnd()*h,.7,.7)}
+ /* гільйош: переплетені синусоїди по всьому полю */
+ x.lineWidth=.45;x.strokeStyle=ink;x.globalAlpha=.22;
+ for(let j=0;j<9;j++){x.beginPath();for(let px=6;px<=w-6;px+=1.5){const py=h/2+(h*.34)*Math.sin(px*.085+j*.7)*Math.cos(px*.021+j*.35);px===6?x.moveTo(px,py):x.lineTo(px,py)}x.stroke()}
+ /* розетки (гіпотрохоїди) */
+ const rose=function(cx,cy,R,n,al){x.globalAlpha=al;x.beginPath();for(let t=0;t<=Math.PI*2+.01;t+=.02){const r=R*(.62+.38*Math.cos(n*t));const px=cx+r*Math.cos(t),py=cy+r*Math.sin(t)*.92;t===0?x.moveTo(px,py):x.lineTo(px,py)}x.stroke()};
+ x.lineWidth=.5;
+ if(back){rose(w/2,h/2,h*.36,9,.5);rose(w/2,h/2,h*.26,13,.45);rose(w*.17,h/2,h*.2,7,.4);rose(w*.83,h/2,h*.2,7,.4)}
+ else{rose(w*.18,h*.56,h*.19,7,.42);rose(w*.82,h*.44,h*.19,7,.42)}
+ x.globalAlpha=1;
+ /* рамка і внутрішня рамка */
+ x.strokeStyle=ink;x.lineWidth=1.1;rr(2.2,2.2);x.stroke();x.lineWidth=.55;x.globalAlpha=.75;rr(5.2,1.5);x.stroke();x.globalAlpha=1;
+ if(!back){
+  /* медальйон */
+  const mx=w/2,my=h/2,rx=h*.3,ry=h*.36;
+  const mg=x.createRadialGradient(mx-rx*.3,my-ry*.35,1,mx,my,ry*1.1);mg.addColorStop(0,'hsl('+hue+',36%,90%)');mg.addColorStop(1,'hsl('+(hue+6)+',30%,70%)');
+  x.fillStyle=mg;x.beginPath();x.ellipse(mx,my,rx,ry,0,0,Math.PI*2);x.fill();
+  x.strokeStyle=ink;x.lineWidth=1;x.stroke();x.lineWidth=.45;x.globalAlpha=.7;x.beginPath();x.ellipse(mx,my,rx-2.4,ry-2.4,0,0,Math.PI*2);x.stroke();x.globalAlpha=1;
+  x.fillStyle=ink;x.textAlign='center';x.textBaseline='middle';
+  x.font='700 '+Math.round(h*.44)+'px Georgia,"Times New Roman",serif';x.fillText('$',mx,my+h*.02);
+  x.font='700 '+Math.round(h*.2)+'px Georgia,"Times New Roman",serif';x.textAlign='left';x.fillText('100',8,h*.24);x.textAlign='right';x.fillText('100',w-8,h*.78);
+ }
+ /* затемнення країв */
+ const v=x.createRadialGradient(w/2,h/2,h*.3,w/2,h/2,w*.62);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(10,30,15,.22)');x.fillStyle=v;x.fillRect(0,0,w,h);
+ x.restore();return c;
+}
+/* силует для тіні, затемнення і відблиску (малюються поверх купюри з різною прозорістю) */
+function rainBillMask(w,h,k,paint){const c=document.createElement('canvas'),pad=paint==='shadow'?10:0;c.width=Math.ceil((w+2*pad)*k);c.height=Math.ceil((h+2*pad)*k);const x=c.getContext('2d');x.scale(k,k);x.translate(pad,pad);
+ x.beginPath();x.roundRect?x.roundRect(0,0,w,h,3):x.rect(0,0,w,h);
+ if(paint==='shadow'){x.shadowColor='rgba(0,0,0,1)';x.shadowBlur=6*k;x.shadowOffsetX=0;x.shadowOffsetY=0;x.fillStyle='rgba(0,0,0,1)';x.fill()}
+ else if(paint==='dark'){x.fillStyle='rgb(8,22,12)';x.fill()}
+ else{x.save();x.clip();const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.38,'rgba(255,255,255,.15)');g.addColorStop(.5,'rgba(255,255,255,.95)');g.addColorStop(.62,'rgba(255,255,255,.15)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,w,h);x.restore()}
+ return{c:c,pad:pad}}
+/* розмита копія для дальнього плану: зменшити і збільшити назад (без ctx.filter, якого немає в старому Safari) */
+function rainSoft(src){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(src.width*.42));c.height=Math.max(1,Math.round(src.height*.42));const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);return c}
+/* фізика й малювання на одному канвасі: гравітація, опір повітря з граничною швидкістю, бічне погойдування, повільний оберт навколо вертикальної осі,
+   тріпотіння навколо горизонтальної (scaleY = cos фази), тінь і відблиск за нахилом. Повертає stop() */
+function rainRun(cv,n,onFade,onEnd){
+ const dpr=Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth||window.innerWidth,H=cv.clientHeight||window.innerHeight;
+ cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const ctx=cv.getContext('2d');
+ const bw=W>=1024?150:120,bh=bw/2.35,k=dpr*1.15,art=rainArt()||[];
+ const kinds=[0,1,2].map(function(i){const img=art.length?art[i%art.length]:null,hue=[112,104,120][i];const face=rainBillFace(bw,bh,k,hue,false,img),back=rainBillFace(bw,bh,k,hue,true,img);return{face:face,back:back,faceS:rainSoft(face),backS:rainSoft(back)}});
+ const shadow=rainBillMask(bw,bh,k,'shadow'),dark=rainBillMask(bw,bh,k,'dark'),glint=rainBillMask(bw,bh,k,'glint');
+ const R=Math.random,TAU=Math.PI*2,G=H*2.6,bills=[];
+ for(let i=0;i<n;i++){
+  const s=.9+R()*.25,far=s<.98,t0=1.4*Math.pow(R(),1.25),y0=-bh*s*.8-R()*H*.12*(1-t0/1.4);
+  /* гранична швидкість: щоб і пізня купюра вийшла за нижній край до 2,9 с (запас на розгін і повільніше падіння площиною) */
+  const vt=Math.max(H*(.78+R()*.24)*(far?.92:1),1.45*(H+bw*s*.6+20-y0)/(2.9-t0));
+  bills.push({s:s,far:far,kind:kinds[i%3],t0:t0,x0:R()*(W+bw*.6)-bw*.3,drift:(R()-.5)*40,y:y0,vy:vt*.5,vt:vt,
+   A:14+R()*30,w:1.3+R()*1.4,ph:R()*TAU,th:(R()-.5)*1.1,tumble:R()<.25,fl0:R()*TAU,flA:.5+R()*.85,fl:0,wf:(3+R()*3.5)*(R()<.5?-1:1),yaw0:(R()-.5)*1.1,wy:(.25+R()*.45)*(R()<.5?-1:1),yaw:0,x:0,gone:false})}
+ bills.sort(function(a,b){return a.s-b.s});
+ let raf=0,start=null,last=null,fadeAt=null,stopped=false;
+ const frame=function(ts){
+  if(stopped)return;window.__rainFrames=(window.__rainFrames||0)+1;
+  if(start==null){start=ts;last=ts}
+  const t=(ts-start)/1000,dt=Math.min(1/30,Math.max(0,(ts-last)/1000));last=ts;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+  let live=0;
+  for(const b of bills){
+   if(b.gone)continue;if(t<b.t0){live++;continue}
+   /* тріпотіння: чверть купюр перекидається повністю, решта гойдається на кут flA; оберт навколо вертикалі повільний */
+   const lt=t-b.t0;b.fl=b.tumble?b.fl0+b.wf*lt:b.flA*Math.sin(b.wf*lt+b.fl0);b.yaw=b.yaw0+b.wy*lt;const cf=Math.cos(b.fl),face=Math.abs(cf);
+   /* опір: купюра площиною до руху падає повільніше, ребром швидше */
+   const vt=b.vt*(.82+.4*(1-face)),a=G*(1-b.vy*Math.abs(b.vy)/(vt*vt));b.vy+=a*dt;b.y+=b.vy*dt;
+   const sw=Math.sin(b.w*lt+b.ph);b.x=b.x0+b.drift*lt+b.A*sw;
+   const th=b.th+.38*Math.cos(b.w*lt+b.ph),sx=Math.cos(b.yaw),sy=Math.cos(b.fl);
+   const ax=Math.sign(sx||1)*Math.max(.07,Math.abs(sx)),ay=Math.sign(sy||1)*Math.max(.05,Math.abs(sy)),vis=Math.abs(ax*ay);
+   const ext=(bw*b.s)*.6+20;if(b.y-ext>H){b.gone=true;continue}live++;
+   const c=Math.cos(th),si=Math.sin(th),m=b.s*dpr;
+   /* тінь: зміщена вниз-праворуч, слабша на дальньому плані */
+   ctx.globalAlpha=(b.far?.1:.2)*(.35+.65*vis);ctx.setTransform(c*ax*m,si*ax*m,-si*ay*m,c*ay*m,(b.x+5*b.s)*dpr,(b.y+8*b.s)*dpr);
+   ctx.drawImage(shadow.c,-bw/2-shadow.pad,-bh/2-shadow.pad,bw+2*shadow.pad,bh+2*shadow.pad);
+   ctx.setTransform(c*ax*m,si*ax*m,-si*ay*m,c*ay*m,b.x*dpr,b.y*dpr);
+   const front=ax*ay>0;ctx.globalAlpha=b.far?.86:1;
+   ctx.drawImage(front?(b.far?b.kind.faceS:b.kind.face):(b.far?b.kind.backS:b.kind.back),-bw/2,-bh/2,bw,bh);
+   /* світло згори: верхній край до глядача ловить світло, ребро темнішає */
+   const light=.5+.5*Math.sin(b.fl+.6)*Math.sign(cf||1);
+   ctx.globalAlpha=Math.min(.42,(1-vis)*.34+(1-light)*.1+(front?0:.06)+(b.far?.06:0));ctx.drawImage(dark.c,-bw/2,-bh/2,bw,bh);
+   const gl=vis*Math.pow(light,3)*(b.far?.22:.42);if(gl>.02){ctx.globalAlpha=gl;ctx.drawImage(glint.c,-bw/2,-bh/2,bw,bh)}
+  }
+  ctx.globalAlpha=1;
+  if(fadeAt==null&&((t>1.5&&!live)||t>=3)){fadeAt=t;window.__rainStat={n:n,fadeAt:t,live:live,frames:window.__rainFrames,art:art.length};onFade()}
+  if(fadeAt!=null&&t-fadeAt>=.25){stopped=true;onEnd();return}
+  raf=requestAnimationFrame(frame);
+ };
+ raf=requestAnimationFrame(frame);
+ return function(){stopped=true;cancelAnimationFrame(raf)};
+}
+/* оверлей: канвас купюр, по центру «+сума ₴» і джерело; тап або Esc закривають одразу. role=status: суму зачитує читач екрана */
+function MoneyRain(p){
+ const r=p.rain,rm=React.useRef(reducedMotion()).current,cv=React.useRef(null),done=React.useRef(false);
+ const[txt,setTxt]=useState(false),[out,setOut]=useState(false);
+ const close=function(){if(done.current)return;done.current=true;p.onDone()};
+ const closeRef=React.useRef(close);closeRef.current=close;
+ useEffect(function(){
+  const fin=function(){closeRef.current()};
+  /* текст зʼявляється після монтування порожньої живої області, щоб його зачитали */
+  const t1=setTimeout(function(){setTxt(true)},30);
+  const onKey=function(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fin()}};
+  window.addEventListener('keydown',onKey,true);
+  let stop;
+  if(rm){const t2=setTimeout(function(){setOut(true)},1750),t3=setTimeout(fin,2000);stop=function(){clearTimeout(t2);clearTimeout(t3)}}
+  else stop=rainRun(cv.current,rainBills(r.total),function(){setOut(true)},fin);
+  return function(){clearTimeout(t1);window.removeEventListener('keydown',onKey,true);stop()};
+ },[]);
+ return h('div',{className:'money-rain'+(out?' out':'')+(rm?' rm':''),role:'status','aria-live':'polite','data-bills':rm?0:rainBills(r.total),onClick:function(e){e.preventDefault();e.stopPropagation();close()}},
+  !rm&&h('canvas',{ref:cv,className:'money-rain-cv','aria-hidden':'true'}),
+  h('div',{className:'money-rain-lbl'+(txt?' on':'')},txt&&h('div',{className:'money-rain-sum'},'+'+fmt(r.total)+' ₴'),txt&&r.src&&h('div',{className:'money-rain-src'},r.src)));
+}
 function payFxCancel(){const s=PAY_FX.snap;PAY_FX.snap=null;PAY_FX.src=null;if(s&&s.a)s.a.cancel()}
 /* LIVE REFRESH CONTROLLER */
 /* Черга читання: імпорт не запускає таймерів, слухачів чи мережі.
@@ -3475,6 +3636,7 @@ const[year,setYear]=useState(open0.date.getFullYear());const[month,setMonth]=use
 const[half,setHalf]=useState(open0.kind==='advance'?1:0);/* режим селектора періоду (v139): 'period' між виплатами або 'month' календарний місяць, памʼятаємо в localStorage */const[perMode,setPerModeS]=useState(function(){try{return localStorage.getItem('per_mode')==='month'?'month':'period'}catch(e){return'period'}});const setPerMode=function(v){setPerModeS(v);try{localStorage.setItem('per_mode',v)}catch(e){}};const monthMode=perMode==='month';
 const[budgetYear,setBudgetYear]=useState(now.getFullYear()),[budgetMonth,setBudgetMonth]=useState(now.getMonth());
 const[monthlyRows,setMonthlyRows]=useState({}),[budgetTx,setBudgetTx]=useState([]),[budgetLoaded,setBudgetLoaded]=useState(null),[monthlyEdit,setMonthlyEdit]=useState(null);
+ /* грошовий дощ над застосунком: нові доходи з rainOffer після завантаження; ?rain= лише у превʼю без БД */const[rain,setRain]=useState(rainTestParam);useEffect(function(){rainArt();return function(){if(RAIN_WAIT.fn){document.removeEventListener('visibilitychange',RAIN_WAIT.fn);RAIN_WAIT.fn=null}}},[]);
 /* v232: діаграма «Рік» на Бюджеті. Операції за 12 місяців вантажаться лише коли її відкрито і заново після кожного оновлення даних
    (budgetTx щоразу новий масив); застарілу відповідь відкидає власна перевірка live */
 const[budRange,setBudRange]=useState('month'),[yearTx,setYearTx]=useState({rows:null,err:''});
@@ -3653,7 +3815,7 @@ syncRun.current=async function(resources,ctx){
   }
   const list=goals.map(mapGoal),paths=list.filter(function(g){return g.image}).map(function(g){return g.image}),urls={};
   if(paths.length){const r=await sb.storage.from('goals').createSignedUrls(paths,3600);refreshCurrent(current);if(r.error)throw r.error;if(!Array.isArray(r.data)||r.data.length!==paths.length||r.data.some(function(x){return !x||!x.signedUrl}))throw new Error('Не вдалося завантажити фото цілей');r.data.forEach(function(x,i){urls[x.path||paths[i]]=x.signedUrl})}
-  refreshCurrent(current);const tx=refreshViewRows(rows,bounds);
+  refreshCurrent(current);const tx=refreshViewRows(rows,bounds);rainOffer(rows,accs,setRain);
   setDbCats(cats.map(function(c){return{id:c.id,name:c.name,icon:c.icon,color:c.color,limit:Number(c.budget_limit)||0,limitAbs:c.limit_abs==null?null:Number(c.limit_abs),groupId:c.group_id==null?null:c.group_id,sortOrder:c.sort_order==null?null:Number(c.sort_order),locked:!!c.locked,budget_role:c.budget_role||null,isIncome:!!c.is_income}}));setDbGroups(groups);
   const config=refreshSalaryData(salary,syncLocalConfig.current);bmPersisted.current=config.budgetPersisted;savPersisted.current=config.savingsPersisted;setSavingsPct(config.savings);
   setSalCfg(config.salary);setAccounts(accs);setFixedPay(base[4]);setDbCredits(base[5].map(crMap));
@@ -3941,6 +4103,7 @@ h(ErrorBoundary,{key:'eb-dlg',label:'вікно'},monthlyEdit&&h(MonthlyBudgetEd
 catDrw&&(tab==='budget'||tab==='overview')&&(function(){const monthly=tab==='budget';const bc=(monthly?calendarBudget.rows:budgetCats).find(function(c){return String(c.id)===catDrw})||activeCats.find(function(c){return String(c.id)===catDrw});if(!bc)return null;const g=budGroups([{c:bc,plan:0,fact:0}],groupsP)[0];const ops=(monthly?calendarOps:spendTl).filter(function(t){if(t.type!=='out'||t.planned||t.transferId||t.fixedId!=null||t.creditId!=null)return false;const b=(monthly?calendarBudget.rows:activeCats).find(function(c){return String(c.id)===String(t.catId)});return catDrw==='unallocated'?!b:b&&String(b.id)===catDrw}).slice().sort(function(a,b){return (b.y*12+b.m)*40+b.day-((a.y*12+a.m)*40+a.day)});const plan=bc.totalCents!=null?bc.totalCents/100:0;const ac=activeCats.find(function(c){return String(c.id)===catDrw});return h(CatDrawer,{key:'catdrw',calendarBudget:monthly,cat:Object.assign({},bc,{limit:ac?ac.limit:0,limitAbs:monthly?plan:ac&&ac.limitAbs!=null?ac.limitAbs:null,plan:(monthly?calendarBudget.plan:budgetView.plan)==null?null:plan,fact:monthly?bc.factCents/100:catSpend[bc.id]||0}),editable:monthly?calendarBudget.plan!=null&&bc.id!=='unallocated'&&(!isSavingsCategory(bc)||calendarStart<pbIso(now).slice(0,7)+'-01'):!!ac&&!isSavingsCategory(ac),pct:ac?pctOf(ac):0,others:wCats.filter(function(c){return String(c.id)!==catDrw}).length,group:g?g.g.name:'',ops:ops,mobile:!isDesktop,accName:function(t){return accNameOf(accounts,t.acc)||srcLbl(t.src)||'рахунок не вибрано'},onClose:closeCatDrw,onLimit:monthly?saveMonthlyLimit:saveCatLimit,onTx:function(t){setCatDrw(null);openTx(t)},onFlow:function(id){if(monthly){monthlyToFlow(id);return}setCatDrw(null);catDrwFrom.current=null;setFlowCats([String(id)]);setFlowScope(monthMode?'month':'period');setTab('flow')}})})(), txView&&isDesktop&&h(TxDrawer,{onAmount:function(v){return saveTxAmount(txView,v)},onMarkTransfer:function(v){markTxTransfer(txView,v)},allCats:allCats,onSplit:function(){setSplitTx(txView)},accounts:accounts,onAcc:function(v){assignAcc(txView,v)},fixedList:fixedPay,onFixed:function(v){linkFixed(txView,v)},onDue:function(v){linkDue(txView,v)},creditList:activeCreditsData,onCredit:function(v){linkCredit(txView,v)},tx:txView,cat:txViewCat,setCat:setTxViewCat,cats:txView.type==='in'?incomeCats:activeCats,url:txViewUrl,busy:txViewBusy,err:txViewErr,onSave:saveTxView,onClose:function(){setTxView(null)},pos:(function(){const i=flowNav.findIndex(function(x){return x.id===txView.id});return i>=0?(i+1)+' з '+flowNav.length:''})()}),
 accountOrderOpen&&h(AccountOrderDialog,{accounts:accounts.filter(function(a){return a.active!==false}),busy:accountOrderBusy,err:accountOrderErr,onSave:saveAccountOrder,onClose:function(){if(!accountOrderLock.current)setAccountOrderOpen(false)}}),transferDraft&&h(TransferForm,{key:transferDraft.request,draft:transferDraft,accounts:accList,rows:financeTransactions,client:sb,desktop:isDesktop,today:pbIso(now),busy:transferBusy,err:transferErr,onSave:saveTransfer,onClose:function(){if(!transferLock.current)setTransferDraft(null)}}),transferView&&h('div',{className:'overlay',style:{position:'fixed',inset:0,zIndex:280,background:'var(--overlay)',display:'flex',alignItems:'center',justifyContent:'center'},onClick:function(e){if(e.target===e.currentTarget)setTransferView(null)}},h('div',{role:'dialog','aria-modal':'true','aria-label':'Переказ',style:{width:'calc(100% - 32px)',maxWidth:460,padding:24,background:'var(--modal)',borderRadius:20}},h('h2',null,'Переказ між рахунками'),h('p',null,transferLabel({transfer_id:transferView.transferId,transfer:transferView.transfer,type:transferView.type==='in'?'income':'expense',description:transferView.desc},accList)),h('p',null,fmtM(transferView.amount)+' ₴ · '+transferView.date),h('button',{type:'button',className:'ck-link',onClick:function(){setTransferView(null)}},'Закрити'))),accountHistory!=null&&(()=>{const a=accList.find(function(a){return String(a.id)===String(accountHistory)});return a?h(AccountHistorySheet,{key:String(accountHistory),a:a,accounts:accList,onTransfer:function(){setAccountHistory(null);openTransfer(a.id)},onTransferFrom:function(){setAccountHistory(null);openTransfer(null,a.id,null,true)},client:sb,demo:sb?[]:financeTransactions.concat(demoTx(year,month),demoTx(nY,nM),...[...new Set(demoEd.add.map(function(t){return String(t.date).slice(0,7)}))].map(function(ym){return demoTx(Number(ym.slice(0,4)),Number(ym.slice(5,7))-1)})),onClose:function(){setAccountHistory(null)},onEdit:function(){setAccountHistory(null);openAcc(a)},onBank:setBankBalance,onTx:function(t){setAccountHistory(null);openTx(t)}}):null})(),
 txView&&!isDesktop&&h('div',{className:'overlay',style:{position:'fixed',inset:0,zIndex:200,background:'var(--overlay)',backdropFilter:'blur(8px)',WebkitBackdropFilter:'blur(8px)',display:'flex',alignItems:'flex-end',justifyContent:'center'},onClick:e=>{if(e.target===e.currentTarget)setTxView(null)}},h('div',{className:'sheet',role:'dialog','aria-modal':'true','aria-label':'Операція',style:{width:'100%',maxWidth:480,maxHeight:'90vh',overflowY:'auto',background:'var(--modal)',borderRadius:'20px 20px 0 0',padding:'24px 20px',paddingBottom:'calc(24px + env(safe-area-inset-bottom))'}},h(SheetGrip,{onClose:function(){setTxView(null)}}),h(ReceiptSplitSummary,{tx:txView,cats:allCats,onEdit:function(){setSplitTx(txView)}}),h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}},h('div',{style:{fontSize:18,fontWeight:700,color:'var(--head)'}},'Транзакція'),h('button',{onClick:()=>setTxView(null),style:{background:'none',border:'none',color:'var(--muted)',fontSize:22,cursor:'pointer',padding:4}},'\u00d7')),h('div',{style:{display:'flex',justifyContent:'space-between',gap:12,padding:'8px 0',borderBottom:'1px solid var(--border2)',fontSize:13}},h('span',{style:{color:'var(--muted)'}},'Дата'),h('span',{style:{color:'var(--head)',textAlign:'right',wordBreak:'break-word'}},txView.date?String(txView.date).slice(8,10)+'.'+String(txView.date).slice(5,7)+'.'+String(txView.date).slice(0,4):'')),h('div',{style:{display:'flex',justifyContent:'space-between',gap:12,padding:'8px 0',borderBottom:'1px solid var(--border2)',fontSize:13}},h('span',{style:{color:'var(--muted)'}},'Сума'),h('span',{style:{color:'var(--head)',textAlign:'right',wordBreak:'break-word'}},h('span',{style:{fontWeight:700,color:txView.type==='in'?'var(--green-t)':'var(--red-t)'}},(txView.type==='in'?'+':'\u2212')+fmt(txView.amount)))),h(TxAmountEdit,{tx:txView,onSave:function(v){return saveTxAmount(txView,v)}}),h('div',{style:{display:'flex',justifyContent:'space-between',gap:12,padding:'8px 0',borderBottom:'1px solid var(--border2)',fontSize:13}},h('span',{style:{color:'var(--muted)'}},'Опис'),h('span',{style:{color:'var(--head)',textAlign:'right',wordBreak:'break-word'}},txView.desc||'без опису')),h('div',{style:{display:'flex',justifyContent:'space-between',gap:12,padding:'8px 0',borderBottom:'1px solid var(--border2)',fontSize:13}},h('span',{style:{color:'var(--muted)'}},'Джерело'),h('span',{style:{color:'var(--head)',textAlign:'right',wordBreak:'break-word'}},(txView.src==='mono'?'mono':txView.src==='manual'?'вручну':'telegram')+(txView.auto?' \u00b7 \u{1F916} авто':''))),h('div',{className:'drw-acc',style:{margin:'14px 0 0'}},h('div',{style:{fontSize:13,color:'var(--muted)',marginBottom:6}},'Рахунок'+(txView.acc==null&&txView.src!=='mono'?' · не вибрано':'')),txView.src==='mono'?h('div',{style:{fontSize:14,color:'var(--head)'}},accNameOf(accounts,txView.acc)||'Mono'):h(AccSeg,{accounts:accounts,value:txView.acc==null?'':txView.acc,disabled:isSalaryLinked(txView),onChange:function(v){assignAcc(txView,v)}})),h(TxTransferMark,{tx:txView,accounts:accounts,busy:txViewBusy,onMark:function(v){markTxTransfer(txView,v)}}),txView.type!=='in'&&h('div',{style:{marginTop:14}},h(FixedPick,{list:fixedPay,value:txView.fixedId,ym:String(txView.paymentDueDate||txView.date||'').slice(0,7),day:String(txView.paymentDueDate||txView.date||'').slice(0,10),mb:0,onChange:function(v){linkFixed(txView,v)}}),h('div',{style:{marginTop:12}},h(CreditPick,{list:activeCreditsData,value:txView.creditId,ym:String(txView.paymentDueDate||txView.date||'').slice(0,7),mb:0,onChange:function(v){linkCredit(txView,v)}}))),txView.type!=='in'&&(txView.fixedId!=null||txView.creditId!=null)&&h(PaymentDueField,{value:txView.paymentDueDate||txView.date,onChange:function(v){linkDue(txView,v)}}),h('div',{style:{fontSize:13,color:'var(--muted)',margin:'14px 0 6px'}},'Категорія'),h('select',{disabled:(txView.expense_allocations||[]).length>0,value:txViewCat,onChange:e=>setTxViewCat(e.target.value),style:{width:'100%',padding:'12px 16px',borderRadius:12,border:'1px solid var(--border)',background:'var(--glass)',color:'var(--head)',fontSize:14,outline:'none',marginBottom:14,fontFamily:'inherit',colorScheme:'dark'}},h('option',{value:''},'Без категорії'),...(txView.type==='in'?incomeCats:activeCats).map(c=>h('option',{key:c.id,value:String(c.id)},(c.icon?c.icon+' ':'')+c.name))),txViewUrl&&h('img',{src:txViewUrl,alt:'Чек',style:{width:'100%',borderRadius:12,maxHeight:320,objectFit:'contain',marginBottom:14,display:'block'}}),h('button',{onClick:saveTxView,disabled:txViewBusy||(txView.expense_allocations||[]).length>0||txViewCat===(txView.catId?String(txView.catId):''),style:{width:'100%',padding:'14px',borderRadius:12,border:'none',background:'var(--grad-accent)',color:'#fff',fontSize:15,fontWeight:700,cursor:'pointer',opacity:(txViewBusy||txViewCat===(txView.catId?String(txView.catId):''))?0.6:1,marginBottom:8}},txViewBusy?'Зберігаю…':'Зберегти'),h('button',{onClick:()=>setTxView(null),style:{width:'100%',padding:'12px',borderRadius:12,border:'1px solid var(--border)',background:'transparent',color:'var(--muted)',fontSize:14,cursor:'pointer'}},'Закрити'),txViewErr&&h('div',{style:{color:'var(--red-t)',fontSize:12,textAlign:'center',marginTop:8}},txViewErr))),
+rain&&h(MoneyRain,{key:rain.key,rain:rain,onDone:function(){setRain(null)}}),
 splitTx&&h(ReceiptSplitEditor,{key:String(splitTx.id)+':'+String(splitTx.allocation_revision||0)+':'+String(syncAuth.current),tx:splitTx,cats:allCats,groups:groupsP,client:sb,url:txViewUrl,onSave:function(rows,category){return saveSplit(splitTx,rows,category)},onRefresh:async function(){const tx=splitTx,uid=syncAuth.current;if(!sb)return;const r=await sb.from('transactions').select('*').eq('id',tx.id).single();if(syncAuth.current!==uid)return;if(r.error){setTxViewErr(r.error.message);return}const row=Array.isArray(r.data)?r.data[0]:r.data;if(row){const event=accountHistoryEvent(row);setSplitTx(event);setTxView(event);setTxViewCat(String(event.catId||''));reloadTx()}},onClose:function(){setSplitTx(null)}}),
 goalEdit&&(function(){var d=goalEdit;var set=function(k,v){setGoalEdit(function(p){if(!p)return p;var o=Object.assign({},p);o[k]=v;return o})};var url=d.blobUrl||(d.dropImg?null:(d.image?goalUrls[d.image]:null));var hasImg=!!url;var col=d.color||PALETTE[0];var idx=d.id!=null?activeGoals.findIndex(function(x){return x.id===d.id}):-1;var busy=!!goalBusy;var lbl=function(t){return h('div',{style:{fontSize:12,color:'var(--muted)',marginBottom:6}},t)};var inp={width:'100%',boxSizing:'border-box',padding:'12px 14px',borderRadius:12,border:'1px solid var(--glass2)',background:'var(--glass)',color:'var(--head)',fontSize:15,outline:'none',fontFamily:'inherit',marginBottom:12};var btn2={padding:'9px 14px',borderRadius:10,border:'1px solid var(--glass3)',background:'var(--glass2)',color:'var(--text)',fontSize:13,fontWeight:600,cursor:'pointer',fontFamily:'inherit'};
 var photo=h('div',null,h('div',{style:{position:'relative',aspectRatio:isDesktop?'1/1':'4/3',borderRadius:16,overflow:'hidden',background:hasImg?'var(--card2) center/contain no-repeat url("'+url+'")':goalGrad(col),marginBottom:10}},!hasImg&&h('div',{'aria-hidden':true,style:{position:'absolute',inset:0,display:'flex',alignItems:'center',justifyContent:'center',fontSize:72,opacity:.35}},'\u{1F3AF}')),h('input',{ref:goalFileRef,type:'file',accept:'image/*',style:{display:'none'},onChange:pickGoalPhoto}),h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',disabled:busy,onClick:function(){if(goalFileRef.current)goalFileRef.current.click()},style:btn2},goalBusy==='photo'?'Обробляю\u2026':hasImg?'Замінити':'Завантажити фото'),hasImg&&h('button',{type:'button',disabled:busy,onClick:function(){setGoalEdit(function(p){return p&&Object.assign({},p,{blob:null,blobUrl:null,dropImg:true})})},style:btn2},'Прибрати')));

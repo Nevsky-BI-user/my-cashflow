@@ -1,4 +1,4 @@
-const CACHE = 'cashflow-v239';
+const CACHE = 'cashflow-v240';
 
 const ASSETS = [
   './',
