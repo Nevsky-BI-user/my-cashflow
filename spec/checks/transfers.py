@@ -66,7 +66,7 @@ def imported_mono(page):
     seed="add:[{id:'mono-transfer-test',account_id:'l3',source:'mono',type:'expense',amount:1000,date:'2026-10-08',created_at:'2026-10-08T10:00:00Z',description:'Банківський переказ'}],del:{}"
     freeze(page,'2026-10-08',[("add:[],del:{}",seed)])
     d=open_transfer(page)
-    d.locator('[aria-label="З рахунку"]').select_option('l3')
+    d.locator('[aria-label="З рахунку"]').locator('[data-acc="l3"]').click()
     d.locator('[aria-label="Сума переказу"]').fill('1000')
     d.locator('.transfer-save').click()
     check('оберіть відповідну імпортовану операцію' in d.inner_text(),'Monobank допускає повторний ручний запис')
@@ -87,8 +87,8 @@ def salary_tips(page):
     check('Ощадбанк → ПриватБанк кредитна' in tips.inner_text(),'немає конкретного джерела та отримувача')
     tips.get_by_role('button',name='Записати погашення').first.click()
     d=dialog(page,'Погашення з картки')
-    check(d.locator('[aria-label="З рахунку"]').input_value()=='l1','підказка не підставила джерело')
-    check(d.locator('[aria-label="На кредитну картку"]').input_value()=='l2','підказка не підставила кредитку')
+    check(d.locator('[aria-label="З рахунку"] [aria-pressed=true]').get_attribute('data-acc')=='l1','підказка не підставила джерело')
+    check(d.locator('[aria-label="На кредитну картку"] [aria-pressed=true]').get_attribute('data-acc')=='l2','підказка не підставила кредитку')
     check(float(d.locator('[aria-label="Сума переказу"]').input_value())>0,'підказка не підставила суму')
 
 CHECKS += [('link imported Mono without duplicate','desktop',imported_mono),('salary day actionable tip desktop','desktop',salary_tips),('salary day actionable tip mobile','mobile',salary_tips)]
