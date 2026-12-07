@@ -158,3 +158,53 @@ test('імпорт історії зшиває переказ і не шле й�
  assert.equal(w.sb.log.filter(x=>x.rpc).length,1);assert.equal(cat.length,1);
  assert.ok(w.db.transactions.find(t=>t.source_id==='s9').transfer_id);assert.equal(w.db.transactions.find(t=>t.source_id==='s8').transfer_id??null,null);
 });
+
+// Тип картки Monobank на рахунку (міграція 59, 07.12.2026): колір картки в застосунку йде від типу з банку
+test('нова картка несе mono_type з банку; невідомий чи відсутній тип дає null; назва та сама',async()=>{
+ const {refreshMonoAccounts}=await imp('mono-refresh.ts');
+ const noType=card('nt1',{maskedPan:['5375******1111']});delete noType.type;
+ const w=world([card('black1'),card('white1',{type:'white'}),card('miu1',{type:'madeInUkraine'}),card('eaid1',{type:'eAid'}),card('gold1',{type:'gold'}),noType]);
+ const r=await refreshMonoAccounts(w.deps);assert.equal(r.added,5);
+ const got=Object.fromEntries(w.db.accounts.filter(a=>a.id!==3&&a.mono_account_id).map(a=>[a.mono_account_id,[a.mono_type,a.name]]));
+ assert.deepEqual(got,{white1:['white','Monobank Біла'],miu1:['madeInUkraine','Monobank Зроблено в Україні'],eaid1:['eAid','Monobank єПідтримка'],gold1:[null,'Monobank'],nt1:[null,'Monobank']});
+ const {newMonoAccountRow}=await imp('mono-accounts.ts');
+ assert.equal(newMonoAccountRow(card('p1',{type:'platinum'}),'husband',1,NOW).mono_type,'platinum');
+ assert.equal(newMonoAccountRow(card('p2',{type:'Black'}),'husband',1,NOW).mono_type,null,'регістр важить: check у базі точний');
+});
+
+test('привʼязаний рахунок: порожній mono_type дописується тим самим оновленням балансу, назва не міняється',async()=>{
+ const {refreshMonoAccounts}=await imp('mono-refresh.ts');
+ const w=world([card('black1',{balance:1402222})]);
+ await refreshMonoAccounts(w.deps);
+ const a=w.db.accounts.find(x=>x.id===3);
+ assert.deepEqual([a.mono_type,a.name,a.balance],['black','Monobank · Віталік',14022.22]);
+ const ups=w.sb.log.filter(x=>x.update==='accounts'&&x.write.mono_account_id==='black1');
+ assert.equal(ups.length,1,'одне оновлення на рахунок');assert.equal(ups[0].write.mono_type,'black');
+ // тип збігся: поле в оновлення не потрапляє
+ w.sb.log.length=0;await refreshMonoAccounts({...w.deps,nowMs:()=>NOW+120000});
+ const again=w.sb.log.filter(x=>x.update==='accounts'&&x.write.mono_account_id==='black1');
+ assert.equal(again.length,1);assert.equal('mono_type' in again[0].write,false);
+});
+
+test('банк без типу чи з невідомим типом: поле не виводиться з назви і не затирається',async()=>{
+ const {refreshMonoAccounts}=await imp('mono-refresh.ts');
+ const acc=(id,mono,name,mono_type=null)=>({id,user_id:'husband',bank:'mono',name,mono_account_id:mono,mono_type,balance:1,debt:0,credit_limit:0,sort_order:id,balance_updated_at:'2026-12-07T07:00:00Z'});
+ const noType=card('c1');delete noType.type;
+ const w=world([noType,card('c2',{type:'gold'}),card('c3',{type:null})],{accounts:[acc(3,'c1','Чорна'),acc(4,'c2','Біла','white'),acc(5,'c3','Monobank Platinum')]});
+ const r=await refreshMonoAccounts(w.deps);assert.equal(r.ok,true);assert.equal(r.added,0);
+ assert.deepEqual(w.db.accounts.map(a=>[a.id,a.mono_type]),[[3,null],[4,'white'],[5,null]]);
+ for(const u of w.sb.log.filter(x=>x.update==='accounts'))assert.equal('mono_type' in u.write,false);
+});
+
+test('міграція 59: копія для CLI точна, перелік типів той самий, що в коді, без ключів',async()=>{
+ const fs=require('node:fs');
+ const sql=fs.readFileSync(path.join(root,'59-mono-type.sql'),'utf8');
+ assert.equal(sql,fs.readFileSync(path.join(root,'supabase/migrations/20261207181447_mono_type.sql'),'utf8'));
+ assert.match(sql,/alter table public\.accounts add column if not exists mono_type text;/);
+ const list=sql.match(/mono_type is null or mono_type in \(([^)]*)\)/)[1].split(',').map(s=>s.trim().replace(/'/g,''));
+ const {MONO_TYPES}=await imp('mono-accounts.ts');
+ assert.deepEqual(list,MONO_TYPES);
+ assert.deepEqual(MONO_TYPES,['black','white','platinum','iron','fop','yellow','eAid','madeInUkraine']);
+ assert.ok(!/eyJ|service_role|sk-|row level security|policy/i.test(sql),'без ключів і без змін RLS');
+ const {ACC_COLS}=await imp('mono-refresh.ts');assert.match(ACC_COLS,/\bmono_type\b/);
+});

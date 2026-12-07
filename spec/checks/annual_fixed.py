@@ -56,6 +56,8 @@ def correct_existing(page):
     chosen=page.evaluate("""()=>{const t=window.__financeInput.transactions.find(t=>t.type==='expense'&&!t.fixed_id&&!t.credit_id&&t.date>='2026-10-01'&&t.date<='2026-10-08');return t&&{id:t.id,date:t.date}}""")
     check(chosen is not None,'немає фікстури витрати')
     page.locator('[data-tx-id="'+str(chosen['id'])+'"]').first.click()
+    # хвиля 2: привʼязка до плану в деталях за посиланням «Ще»
+    page.locator('button', has_text='Ще: постійний платіж, розстрочка').first.click()
     page.locator('select[aria-label="Постійний платіж"]').select_option('f3')
     page.wait_for_timeout(350)
     page.locator('[aria-label="Планова дата платежу"]').fill('2026-11-12')

@@ -3,16 +3,16 @@ import re
 
 from helpers import freeze_demo, check, dialog, go_tab
 
-ADD = '.sheet:has-text("Нова транзакція")'
+ADD = '.sheet:has-text("Нова операція")'
 
 
 def add_and_esc(page):
     page.keyboard.press('n')
     page.wait_for_timeout(300)
-    check(page.locator(ADD).count() == 1, 'N не відкрила «Нова транзакція»')
+    check(page.locator(ADD).count() == 1, 'N не відкрила «Нова операція»')
     page.keyboard.press('Escape')
     page.wait_for_timeout(300)
-    check(page.locator(ADD).count() == 0, 'Esc не закрив «Нова транзакція»')
+    check(page.locator(ADD).count() == 0, 'Esc не закрив «Нова операція»')
 
 
 def settings_menu(page):
@@ -110,12 +110,8 @@ def form_keys(page):
     check(desc.input_value() == 'a+b-c' and page.locator('.amt-zone.out.on').count() == 1, '+/- в описі перехоплені')
     # категорія і Enter у полі суми: зберегти (превʼю без БД пише в локальний стан), операція в Потоці
     page.locator(ADD + ' button', has_text='Продукти').click()
-    # рахунок витрати обовʼязковий (DESIGN.md п. 1): без нього Enter не зберігає
-    amt.fill('321')
-    amt.press('Enter')
-    page.wait_for_timeout(300)
-    check(page.locator(ADD).count() == 1, 'Enter зберіг витрату без рахунку')
-    page.locator(ADD + ' .acc-seg button').first.click()
+    # рахунок обовʼязковий (DESIGN.md п. 1); хвиля 2: єдиний, останній чи найчастіший ручний рахунок вибрано заздалегідь
+    check(page.locator(ADD + ' .acc-seg button[aria-pressed=true]').count() == 1, 'рахунок не вибрано заздалегідь')
     amt.fill('321')
     amt.press('Enter')
     page.wait_for_timeout(400)
@@ -179,7 +175,7 @@ def wheel_and_arrows(page):
 
 
 CHECKS = [
-    ('N відкриває, Esc закриває транзакцію', 'desktop', add_and_esc),
+    ('N відкриває, Esc закриває операцію', 'desktop', add_and_esc),
     ('S відкриває меню з 9 пунктів', 'desktop', settings_menu),
     ('T перемикає тему по колу', 'desktop', theme_cycle),
     # тур без tour_done у localStorage: автозапуск туру потребує сесії Supabase, тут лише ?

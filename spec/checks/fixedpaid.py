@@ -166,6 +166,8 @@ def drawer_link(page):
     check(page.evaluate(PICK, 'Садочок'), 'до привʼязки немає плану Інтернету з «Оплачено»')
     page.locator('.flow-row.tx', has_text='Київстар').first.click()
     page.wait_for_timeout(400)
+    # хвиля 2: привʼязка до плану в деталях за посиланням «Ще»
+    page.locator('button', has_text='Ще: постійний платіж, розстрочка').first.click()
     sel = page.locator('select[aria-label="Постійний платіж"]')
     check(sel.count() == 1, 'у дровері немає вибору «Постійний платіж»')
     sel.select_option('f2')

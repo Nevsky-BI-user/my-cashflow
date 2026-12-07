@@ -229,7 +229,7 @@ test('застосунок: «У банку зараз» пише через set
  // бойове читання рахунків бере всі колонки, тож нове поле доходить до рушія без окремого переліку
  assert.equal((html.match(/from\('accounts'\)\.select\(/g)||[]).length,1);assert.match(html,/from\('accounts'\)\.select\('\*'\)/);
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(html,/const APP_VER = 'v240'/);assert.match(sw,/const CACHE = 'cashflow-v240'/);
+ assert.match(html,/const APP_VER = 'v242'/);assert.match(sw,/const CACHE = 'cashflow-v242'/);
 });
 
 test('bankNum: сума з банку з пробілами й комою, до копійок, без відʼємних і зайвих знаків',()=>{

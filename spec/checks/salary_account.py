@@ -15,9 +15,10 @@ def salary_account(page):
     buttons=d.locator('.drw-acc .acc-seg button')
     check(buttons.count()>0 and all(buttons.nth(i).is_disabled() for i in range(buttons.count())),'рахунок підтвердженої зарплати можна змінити')
     check('Рахунок підтвердженої зарплати змінити не можна' not in d.inner_text(),'v183: лишилось речення-пояснення обмеження')
-    cat=d.locator('select').first
-    check(cat.is_enabled(),'категорію заблоковано разом із рахунком')
-    cat.select_option('2')
+    # хвиля 2: категорія чипом, зберігається одразу
+    cat=d.locator('.cchip[data-cat="2"]')
+    check(cat.count()==1 and cat.is_enabled(),'категорію заблоковано разом із рахунком')
+    cat.click()
     d.get_by_role('button',name='Зберегти',exact=True).click()
     page.wait_for_function("__liveMock.data.transactions[0].category_id===2")
     check(page.evaluate("__liveMock.data.transactions[0].account_id") == 1,'рахунок змінився під час збереження категорії')

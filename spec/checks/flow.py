@@ -51,7 +51,9 @@ def desktop(page):
     check(page.locator('.overlay').count() == 0, 'на ПК відкрилась центрована модалка замість дровера')
     box = drw.bounding_box()
     check(abs(box['width'] - 420) < 1 and abs(box['x'] + box['width'] - 1280) < 1, f'дровер не 420 праворуч: {box}')
-    check(descs[0] in drw.inner_text(), 'дровер не про вибрану операцію')
+    # опис тепер у полі правки на місці: текст дровера разом зі значеннями полів
+    dtext = lambda: drw.inner_text() + ' ' + ' '.join(drw.locator('input').evaluate_all('l=>l.map(e=>e.value)'))
+    check(descs[0] in dtext(), 'дровер не про вибрану операцію')
     check(page.locator('.flow-row.sel').count() == 1, 'вибраний рядок не підсвічений')
     page.mouse.move(2, 2)
     page.wait_for_timeout(300)
@@ -59,7 +61,7 @@ def desktop(page):
     page.screenshot(path=str(SHOTS / 'flow-drawer-1280.jpg'), quality=80, type='jpeg')  # дровер fixed: кадр вʼюпорта, не full_page
     page.keyboard.press('ArrowDown')
     page.wait_for_timeout(300)
-    t2 = drw.inner_text().lower()
+    t2 = dtext().lower()
     check(descs[1].lower() in t2 and '2 з' in t2, f'↓ не перейшов до наступної операції: {t2[:80]!r}')
     page.keyboard.press('ArrowUp')
     page.wait_for_timeout(300)
@@ -80,7 +82,7 @@ DAYS = "[...document.querySelectorAll('.p-flow.desk .flow-group .flow-day span:f
 CHIPS = """(()=>{const bar=document.querySelector('.p-flow.desk .flow-bar').getBoundingClientRect();const box=document.querySelector('.flow-cats');
 return {sw:box.scrollWidth,cw:box.clientWidth,bar:{l:bar.left,r:bar.right,t:bar.top,b:bar.bottom},
 chips:[...box.querySelectorAll('.flow-chip')].map(e=>{const r=e.getBoundingClientRect();return {t:e.innerText.trim(),l:r.left,r:r.right,t0:r.top,b:r.bottom,sw:e.scrollWidth,cw:e.clientWidth,h:r.height}}),
-names:BCAT.filter(b=>!['debt_card','debt_installment'].includes(b.budget_role)).map(b=>b.name)}})()"""
+names:BCAT.concat(BCAT_INC).filter(b=>!['debt_card','debt_installment'].includes(b.budget_role)).map(b=>b.name)}})()"""
 CHIPS_N = "document.querySelectorAll('.flow-cats .flow-chip').length - 1"
 
 
@@ -94,7 +96,7 @@ def _keys(page):
 
 
 def sort_chips(page):
-    """ПК 1920x900: усі чипи категорій видно без обрізання і скролу; за замовчуванням від старіших до новіших, перемикач міняє порядок."""
+    """ПК 1920x900: усі чипи категорій видно без обрізання і скролу; за замовчуванням від новіших до старіших, перемикач міняє порядок."""
     freeze(page, '2026-10-08')
     page.set_viewport_size({'width': 1920, 'height': 900})
     page.wait_for_timeout(300)
@@ -112,18 +114,18 @@ def sort_chips(page):
         check(x['sw'] <= x['cw'] + 1 and x['h'] <= 24.5, f'чип обрізаний або вищий за 24px: {x}')
     check(page.locator('.flow-cats .flow-chip.on').all_inner_texts() == ['Усі'], 'без фільтра підсвічений не лише «Усі»')
     on = page.locator('.flow-sort button[aria-pressed=true]').inner_text()
-    check('Старіші' in on, f'порядок за замовчуванням «{on}», а не «Старіші»')
+    check('Новіші' in on, f'порядок за замовчуванням «{on}», а не «Новіші»')
     k = _keys(page)
-    check(len(k) >= 3 and k[0] < k[-1] and k == sorted(k), f'групи не від старіших до новіших: {k}')
+    check(len(k) >= 3 and k[0] > k[-1] and k == sorted(k, reverse=True), f'групи не від новіших до старіших: {k}')
     rows0 = page.evaluate(DESCS)
-    page.locator('.flow-sort button', has_text='Новіші').click()
-    page.wait_for_timeout(300)
-    k2 = _keys(page)
-    check(k2 == sorted(k2, reverse=True) and k2[0] > k2[-1], f'«Новіші» не перевернуло групи: {k2}')
-    check(sorted(page.evaluate(DESCS)) == sorted(rows0), 'після зміни порядку інший набір операцій')
     page.locator('.flow-sort button', has_text='Старіші').click()
     page.wait_for_timeout(300)
-    check(_keys(page) == k, 'повернення до «Старіші» не відновило порядок')
+    k2 = _keys(page)
+    check(k2 == sorted(k2) and k2[0] < k2[-1], f'«Старіші» не перевернуло групи: {k2}')
+    check(sorted(page.evaluate(DESCS)) == sorted(rows0), 'після зміни порядку інший набір операцій')
+    page.locator('.flow-sort button', has_text='Новіші').click()
+    page.wait_for_timeout(300)
+    check(_keys(page) == k, 'повернення до «Новіші» не відновило порядок')
     # вибраний чип підсвічений, «Усі» ні; «Усі» знімає фільтр
     page.locator('.flow-cats .flow-chip', has_text='Продукти').click()
     page.wait_for_timeout(300)
@@ -138,14 +140,14 @@ def sort_chips(page):
 
 def all_chips(page):
     """Усі штатні й чотири додаткові категорії видно одразу без кнопки «ще N» / «згорнути»."""
-    base_names = page.evaluate("BCAT.filter(b=>!['debt_card','debt_installment'].includes(b.budget_role)).map(b=>b.name)")
+    base_names = page.evaluate("BCAT.concat(BCAT_INC).filter(b=>!['debt_card','debt_installment'].includes(b.budget_role)).map(b=>b.name)")
     expected = len(base_names) + 4
     extra = ''.join("{id:'x%d',name:'Тест %d',limit:100,color:'#999999',icon:'*'}," % (i, i) for i in range(4))
     freeze(page, '2026-10-08', patch=[('const BCAT=[', 'const BCAT=[' + extra)])
     page.set_viewport_size({'width': 1920, 'height': 900})
     page.wait_for_timeout(300)
     go_tab(page, 2)
-    names = page.evaluate("BCAT.filter(b=>!['debt_card','debt_installment'].includes(b.budget_role)).map(b=>b.name)")
+    names = page.evaluate("BCAT.concat(BCAT_INC).filter(b=>!['debt_card','debt_installment'].includes(b.budget_role)).map(b=>b.name)")
     check(len(names) == expected, f'у фікстурі {len(names)} категорій, а не {expected}')
     check(page.locator('.flow-cats .flow-more').count() == 0, 'є кнопка «ще N» / «згорнути»')
     shown = page.evaluate(CHIPS_N)
@@ -225,7 +227,7 @@ def mobile(page):
     row.click()
     page.wait_for_timeout(400)
     check(page.locator('.drawer').count() == 0, 'на телефоні відкрився дровер')
-    check(page.locator('.overlay .sheet', has_text='Транзакція').count() == 1, 'на телефоні не відкрилась модалка txView')
+    check(page.locator('.overlay .sheet', has_text='Операція').count() == 1, 'на телефоні не відкрилась модалка txView')
 
 
 CHECKS = [
@@ -233,7 +235,7 @@ CHECKS = [
     ('Потік: підказка про підписку', 'desktop', subscription),
     ('Потік: немає підказки, коли операція вже розстрочка (EcoFlow)', 'desktop', subscription_known),
     ('Потік: «Ні» ховає підказку назавжди', 'desktop', subscription_no),
-    ('Потік 1920: усі категорії видно, від старіших до новіших, перемикач порядку', 'desktop', sort_chips),
+    ('Потік 1920: усі категорії видно, від новіших до старіших, перемикач порядку', 'desktop', sort_chips),
     ('Потік: усі категорії видно без «ще N»', 'desktop', all_chips),
     ('Потік на телефоні: список і модалка', 'mobile', mobile),
 ]
