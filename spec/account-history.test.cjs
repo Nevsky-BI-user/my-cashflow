@@ -40,7 +40,8 @@ test('closing the history invalidates an in-flight response',async()=>{
   const cleanups=[],effects=[];
   const q={select(){return this},eq(){return this},order(){return this},range(){return new Promise(r=>{resolve=r})}};
   const ctx=environment({React:{useRef:value=>({current:value})},useState:value=>[value,()=>{updates++}],useEffect:fn=>effects.push(fn),h:()=>null,SheetGrip(){},AccountAmounts(){},document:{addEventListener(){},removeEventListener(){}}});
-  ctx.AccountHistorySheet({a:{id:1,name:'Account'},client:{from(){return q}},onClose(){}});
+  // хвиля 3: завантаження операцій винесено з аркуша рахунку в useAccountHistory
+  ctx.useAccountHistory({a:{id:1,name:'Account'},client:{from(){return q}},onClose(){}});
   for(const effect of effects){const cleanup=effect();if(cleanup)cleanups.push(cleanup)}
   cleanups.forEach(fn=>fn());const before=updates;
   resolve({data:[{id:1}],error:null});await new Promise(r=>setImmediate(r));

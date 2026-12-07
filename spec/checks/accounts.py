@@ -72,26 +72,26 @@ def desktop(page):
     page.mouse.move(2, 2)
     shot(page, 'ov-1280.jpg', full=False)
     # баланс Ощадбанку: повзунок 7300 і «Зберегти»
+    # хвиля 3: поля рахунку в аркуші картки, зміна зберігається сама (число через 0,7 с), «Зберегти» немає
     cards.first.click()
-    page.locator('.account-history-edit').click()
     page.wait_for_timeout(300)
-    d = dialog(page, 'Рахунок')
-    check(d.count() == 1, 'клік по картці не відкрив форму рахунку')
-    rng = d.locator('input.nf-range').first
+    d = page.locator('[role=dialog][aria-label^="Рахунок: "]')
+    check(d.count() == 1, 'клік по картці не відкрив аркуш рахунку')
+    rng = d.locator('.acct-fields input.nf-range').first
     rng.evaluate(SETR, 7300)
-    page.wait_for_timeout(150)
+    page.wait_for_timeout(1000)
     shot(page, 'acc-edit-1280.jpg')
-    d.locator('button', has_text='Зберегти').click()
+    page.keyboard.press('Escape')
     page.wait_for_timeout(300)
-    check(d.count() == 0, 'форма не закрилась після «Зберегти»')
+    check(d.count() == 0, 'аркуш не закрився')
     s = num(cards.first.locator('.bcard-sum').inner_text())
     check(s == '7 300 ₴', f'після збереження на картці «{s}», а не «7 300 ₴»')
     # зарплатний рахунок лише один: увімкнути на monobank
     cards.nth(2).click()
-    page.locator('.account-history-edit').click()
     page.wait_for_timeout(300)
     d.locator('[role=switch]').click()
-    d.locator('button', has_text='Зберегти').click()
+    page.wait_for_timeout(300)
+    page.keyboard.press('Escape')
     page.wait_for_timeout(300)
     salary_badge = '.bcard-badges [aria-label="Зарплата надходить на цей рахунок"]'
     gold = [cards.nth(i).locator(salary_badge).count() for i in range(3)]
@@ -99,11 +99,10 @@ def desktop(page):
     check(cards.nth(2).locator(salary_badge).is_visible() and cards.nth(2).locator(salary_badge).inner_text() == '💼', 'немає видимого значка зарплатної картки')
     # Esc закриває форму
     cards.first.click()
-    page.locator('.account-history-edit').click()
     page.wait_for_timeout(300)
     page.keyboard.press('Escape')
     page.wait_for_timeout(300)
-    check(d.count() == 0, 'Esc не закрив форму рахунку')
+    check(d.count() == 0, 'Esc не закрив аркуш рахунку')
 
 
 def wide(page):
@@ -176,7 +175,7 @@ def mobile(page):
     history = page.locator('.account-history-sheet')
     history.wait_for(state='visible')
     check('Усі операції' in history.inner_text(), 'картка не відкрила історію операцій')
-    check(history.locator('.account-amounts').count() == 1, 'історія без балансу і боргу')
+    check(history.locator('.account-amounts').count() >= 1, 'історія без балансу і боргу')
     rows = history.locator('.account-history-row')
     rows.first.wait_for(state='visible')
     check(rows.count() > 0, 'історія Ощаду не показала демооперації')
@@ -186,8 +185,7 @@ def mobile(page):
     dialog(page, 'Операція').get_by_role('button', name='Закрити', exact=True).click()
     cards.first.click()
     history.wait_for(state='visible')
-    history.locator('.account-history-edit').click()
-    check(dialog(page, 'Рахунок').count() == 1, 'історія не відкрила редагування')
+    check(history.locator('.acct-fields input').count() >= 1, 'в аркуші немає полів рахунку')
     page.keyboard.press('Escape')
     check(page.evaluate(NO_HSCROLL), 'горизонтальний скрол сторінки на 375')
     # v145: на початку екрана плитки KPI; «Бюджет періоду» з періодом DD.MM-DD.MM і рядком «Доступно до» (раніше «Доступно після виплати», .dv-free)
@@ -234,9 +232,8 @@ def cash_desktop(page):
     check(page.locator('.dv-cards .bcard', has_text='Готівка вдома').count() == 1, 'ПК: картки «Готівка вдома» немає в ряду')
     # вид зберігся: повторне відкриття картки показує «Готівка» вибраною
     page.locator('.dv-cards .bcard', has_text='Готівка вдома').click()
-    page.locator('.account-history-edit').click()
     page.wait_for_timeout(300)
-    d = dialog(page, 'Рахунок')
+    d = page.locator('[role=dialog][aria-label^="Рахунок: "]')
     pressed = d.locator('[role=group][aria-label="Тип"] button[aria-pressed=true]').inner_text()
     check(pressed == 'Готівка', f'ПК: збережений рахунок має вид «{pressed}», а не «Готівка»')
     page.keyboard.press('Escape')

@@ -9,7 +9,7 @@ def open_transfer(page):
         while card.get_attribute('aria-current')!='true':
             page.locator('.o-stack-item[aria-hidden=false] button').first.focus();page.keyboard.press('ArrowRight');page.wait_for_timeout(500)
         card.click()
-    page.get_by_role('button',name='Погасити з картки',exact=True).click()
+    page.get_by_role('button',name='Погасити',exact=True).click()  # хвиля 3: дія аркуша рахунку «Погасити»
     d=dialog(page,'Погашення з картки')
     check(d.count()==1,'форма не відкрилась')
     return d

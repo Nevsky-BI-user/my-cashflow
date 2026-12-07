@@ -243,9 +243,10 @@ def cash_account_mobile(page):
     card = cards.filter(has_text='Гаманець')
     card.scroll_into_view_if_needed()
     card.click()
-    history = dialog(page, 'Операції: Гаманець')
+    history = dialog(page, 'Рахунок: Гаманець')  # хвиля 3: історія в аркуші рахунку
     check(history.count() == 1 and 'Усі операції' in history.inner_text(), '390: картка не відкрила історію рахунку')
-    history.get_by_role('button', name='Закрити історію рахунку', exact=True).click()
+    page.keyboard.press('Escape')
+    page.wait_for_timeout(300)
     acc = [a for a in finance_state(page)['data']['accounts'] if a['name'] == 'Гаманець']
     check(len(acc) == 1 and acc[0].get('bank') == 'cash', f'390: рахунок не з банком cash: {acc}')
     after = finance_ref(page)['snapshot']['cashCents']

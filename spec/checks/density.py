@@ -110,7 +110,7 @@ def calendar_real(page):
     g = page.locator('.ck-kpi.ck-debt .ck-ghost')
     check(g.count() == 1 and g.inner_text() == 'Погасити', 'У підсумку боргів немає кнопки погашення')
     g.click()
-    check(dialog(page, 'Рахунок').count() == 1, 'Погашення не відкрило рахунок')
+    check(page.locator('[role=dialog][aria-label^="Рахунок"]').count() == 1, 'Погашення не відкрило рахунок')
     page.keyboard.press('Escape')
     day = page.locator('.ck-cal .cal-cell.future:has(.cal-ln)').first
     iso = day.get_attribute('data-date')

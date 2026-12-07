@@ -67,16 +67,17 @@ test('category creation writes the requested relative weight and retains the dra
 });
 
 const accountDraft=new Function('return '+functionCode('accDraft'))();
-const openAccountCode=functionCode('openAcc');
-const saveAccountCode=html.slice(html.indexOf('const saveAccount=')+18,html.indexOf('\nconst deleteAccount=')).trim().replace(/;$/,'');
+// хвиля 3: наявний рахунок змінюється в аркуші (patchAccount), рядок запису будує спільний accRow
+const accRowCode=functionCode('accRow');
+const patchAccountCode=html.slice(html.indexOf('const patchAccount=')+19,html.indexOf('/* хвиля 3: архів замість видалення')).trim().replace(/;$/,'');
 async function editAccount(raw,derived,changes){
- let draft,rows=[{...raw}],payload,error;
- const open=new Function('setAccErr','setAccBusy','setAccEdit','accDraft','return '+openAccountCode)(()=>{},()=>{},v=>draft=v,accountDraft);
- open(derived);Object.assign(draft,changes);
- const sb={from(){return {update(v){payload=v;return {eq(){return Promise.resolve({error:null})}}}}}};
- const ctx={accEdit:draft,accBusy:false,sb,accounts:rows,setAccErr:v=>error=v,setAccBusy:()=>{},setAccEdit:()=>{},setAccounts:fn=>rows=fn(rows),loadAccounts:()=>{},session:{user:{id:'synthetic'}}};
- await new Function(...Object.keys(ctx),'return '+saveAccountCode)(...Object.values(ctx))();
- assert.ok(!error);return {row:rows[0],payload};
+ let rows=[{...raw}],payload;
+ const draft={...accountDraft(derived),...changes};
+ const sb={from(){return {update(v){payload=v;return {eq(){return Promise.resolve({error:null})},neq(){return {eq(){return Promise.resolve({error:null})}}}}}}}};
+ const ctx={sb,accounts:rows,accDraft:accountDraft,accountsRef:{current:rows},setAccounts:fn=>{rows=fn(rows)},loadAccounts:()=>{}};
+ ctx.accRow=new Function(...Object.keys(ctx),'return '+accRowCode)(...Object.values(ctx));
+ const out=await new Function(...Object.keys(ctx),'return '+patchAccountCode)(...Object.values(ctx))(derived,draft);
+ assert.ok(!out.err,out.err);return {row:rows[0],payload:payload||{}};
 }
 test('metadata-only account edits preserve raw debit and credit snapshots without replaying transactions',async()=>{
  for(const raw of [{id:'d',kind:'debit',balance:5000,debt:0},{id:'c',kind:'credit',balance:500,debt:3000,debt_month:'2026-09-01'}]){
