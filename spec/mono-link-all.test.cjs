@@ -7,7 +7,8 @@ const root=path.resolve(__dirname,'..');
 const imp=f=>import(pathToFileURL(path.join(root,'supabase/functions/_shared/'+f)).href);
 const allowed=e=>['gotnewmess@gmail.com','kovtunenko.yulchik@gmail.com'].includes(String(e||'').toLowerCase());
 const users={husband:{id:'husband',email:'gotnewmess@gmail.com'}};
-const NOW=Date.parse('2026-12-07T09:00:00Z');
+// Справжній час: monoBalancePatch ставить balance_updated_at за годинником, тож фіксована дата ламала перевірку свіжості після неї
+const NOW=Date.now();
 
 // Памʼятна база: фільтри eq/neq/in/is/not, insert з унікальними полями (23505), update, rpc
 function makeDb(db,{unique={accounts:['mono_account_id'],transactions:['source_id']},rpc}={}){
