@@ -3589,9 +3589,10 @@ syncRun.current=async function(resources,ctx){
  const day=pbDate(view.today),start=pbIso(new Date(view.year,view.month,1)),next=pbIso(new Date(view.year,view.month+1,1)),end=pbIso(new Date(view.year,view.month+2,1)),prev=pbIso(new Date(view.year,view.month-1,1));
  try{
   await Promise.allSettled(Object.values(catLimitQueue.current).concat(monthlyWrite.current?[monthlyWrite.current]:[]));refreshCurrent(current);
+  /* рахунки читаються одним запитом: тут і після появи нових карток Monobank */const accQ=function(){return sb.from('accounts').select('*').eq('active',true).order('sort_order')};
   const base=await Promise.all([
    refreshRead(sb.from('categories').select('*').order('sort_order'),current),refreshRead(sb.from('category_groups').select('*').order('sort_order'),current),
-   refreshRead(sb.from('salary_config').select('*').limit(1),current),refreshRead(sb.from('accounts').select('*').eq('active',true).order('sort_order'),current),
+   refreshRead(sb.from('salary_config').select('*').limit(1),current),refreshRead(accQ(),current),
    refreshRead(sb.from('fixed_payments').select('*').order('day_of_month'),current),refreshRead(sb.from('credits').select('*').order('id'),current),
    refreshPageRows(function(){return sb.from('monthly_budgets').select('*').order('month_start')},current)
   ]);
@@ -3599,7 +3600,7 @@ syncRun.current=async function(resources,ctx){
   if(ctx.mono&&accs.some(function(a){return a.bank==='mono'})){
    refreshCurrent(current);setMonoBal({busy:true,msg:''});
    try{const r=await sb.functions.invoke('mono-balance',{body:{force:ctx.forceMono}});refreshCurrent(current);
-    if(r.error||!r.data)monoWarning=true;else{const updates=Array.isArray(r.data.accounts)&&r.data.accounts.length?r.data.accounts:(r.data.account?[r.data.account]:[]);if(!r.data.ok||!updates.length||(r.data.errors&&r.data.errors.length))monoWarning=true;accs=accs.map(function(a){const ac=updates.find(function(x){return x&&String(x.id)===String(a.id)});return ac?Object.assign({},a,ac):a})}
+    if(r.error||!r.data)monoWarning=true;else{const updates=Array.isArray(r.data.accounts)&&r.data.accounts.length?r.data.accounts:(r.data.account?[r.data.account]:[]);if(!r.data.ok||!updates.length||(r.data.errors&&r.data.errors.length))monoWarning=true;/* нові картки Monobank сервер щойно додав рахунками: перечитати список */if(r.data.added>0)accs=await refreshRead(accQ(),current);accs=accs.map(function(a){const ac=updates.find(function(x){return x&&String(x.id)===String(a.id)});return ac?Object.assign({},a,ac):a})}
    }catch(e){refreshCurrent(current);monoWarning=true}
   }
   // Межі залежать від отриманих вище відповідей, не попереднього React-render.
