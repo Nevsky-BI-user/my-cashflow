@@ -48,7 +48,7 @@ function endpoint(name, rows, current='wife') {
  const users={husband:{id:'husband',email:'gotnewmess@gmail.com'},wife:{id:'wife',email:'kovtunenko.yulchik@gmail.com'}};
  const sb={auth:{getUser:async()=>({data:{user:users[current]}}),admin:{getUserById:async id=>({data:{user:users[id]}})}},from(table){
   const filters=[];let write,mode='read',single=false,limit=Infinity;
-  const q={select(){return q},eq(k,v){filters.push(r=>r[k]===v);return q},neq(k,v){filters.push(r=>r[k]!==v);return q},not(k,op,v){filters.push(r=>r[k]!=v);return q},order(){return q},limit(v){limit=v;return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(v){mode='insert';write=v;return q},update(v){mode='update';write=v;return q},then(resolve,reject){try{
+  const q={select(){return q},eq(k,v){filters.push(r=>r[k]===v);return q},neq(k,v){filters.push(r=>r[k]!==v);return q},in(k,v){filters.push(r=>v.includes(r[k]));return q},is(k,v){filters.push(r=>(r[k]??null)===v);return q},not(k,op,v){filters.push(r=>r[k]!=v);return q},order(){return q},limit(v){limit=v;return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(v){mode='insert';write=v;return q},update(v){mode='update';write=v;return q},then(resolve,reject){try{
    db[table] ||= [];let result=db[table].filter(r=>filters.every(f=>f(r))).slice(0,limit);
    if(mode==='insert'){result=[{id:db[table].length+10,...write}];db[table].push(...result)}
    if(mode==='update')for(const r of result)Object.assign(r,write);
@@ -58,7 +58,7 @@ function endpoint(name, rows, current='wife') {
  let handler;
  let source=fs.readFileSync(path.join(__dirname,`../supabase/functions/${name}/index.ts`),'utf8');
  source=source.replace(/^import .*;\r?\n/gm,'');
- const helpers={...require('../supabase/functions/_shared/mono-accounts.ts')};
+ const helpers={...require('../supabase/functions/_shared/mono-accounts.ts'),...require('../supabase/functions/_shared/mono-transfer.ts')};
  // mono-balance бере оновлення з _shared/mono-refresh.ts (імпорти вище вирізано)
  if(name==='mono-balance')Object.assign(helpers,require('../supabase/functions/_shared/mono-refresh.ts'));
  const context={...helpers,createClient:()=>sb,Deno:{env:{get:k=>k==='MONO_WEBHOOK_SECRET'?'test-secret':'test'},serve:fn=>handler=fn},console,Response,Request,URL,setTimeout,fetch:async(url,options)=>{

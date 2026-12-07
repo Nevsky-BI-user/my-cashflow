@@ -51,3 +51,25 @@ export function statementRows(items: any[], userId: string, accountId: number) {
     date: new Date(si.time * 1000).toISOString().split('T')[0], account_id: accountId,
   }));
 }
+// Назва нового рахунку за типом картки, який повертає сам Monobank; власник перейменує у формі рахунку
+const MONO_TYPE_NAME: Record<string, string> = {
+  black: 'Чорна', white: 'Біла', platinum: 'Platinum', iron: 'Iron', yellow: 'Дитяча', eAid: 'єПідтримка', madeInUkraine: 'Зроблено в Україні',
+};
+export const monoCardName = (card: any) => 'Monobank' + (MONO_TYPE_NAME[card?.type] ? ' ' + MONO_TYPE_NAME[card.type] : '');
+// Останні 4 цифри лише коли всі маски картки мають один і той самий кінець
+export function monoCardLast4(card: any): string | null {
+  const s = [...new Set((card?.maskedPan || []).map((p: string) => String(p).slice(-4)).filter((v: string) => /^\d{4}$/.test(v)))];
+  return s.length === 1 ? s[0] as string : null;
+}
+// Картки Monobank, яких ще немає серед рахунків (07.12.2026, власник: «підтягни всі»): лише гривневі, без ФОП
+// (як у migratedMonoAccount). Валютні рахунки і банки не додаються: рушій бюджету рахує залишки в гривні.
+export function unlinkedMonoCards(cards: any[], linkedIds: string[]) {
+  return (cards || []).filter(a => a?.id && a.currencyCode === 980 && a.type !== 'fop' && !linkedIds.includes(a.id));
+}
+// Рядок нового рахунку: той самий вигляд, що створює mono-register, плюс назва за типом і номер картки.
+// Власник (owner) лишається порожнім. Історія за 31 день дотягується пізніше (mono_history_since).
+export function newMonoAccountRow(card: any, userId: string, sortOrder: number, nowMs: number) {
+  return { ...monoBalancePatch(card), user_id: userId, name: monoCardName(card), bank: 'mono', kind: card.creditLimit > 0 ? 'credit' : 'debit',
+    currency: 'UAH', color: '#111827', active: true, sort_order: sortOrder, card_last4: monoCardLast4(card),
+    mono_history_since: new Date(nowMs - 31 * 86400_000).toISOString() };
+}

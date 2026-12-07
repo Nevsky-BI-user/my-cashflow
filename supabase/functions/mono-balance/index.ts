@@ -52,5 +52,5 @@ Deno.serve(async (req) => {
   });
   if (!r.ok) return json({ error: r.error }, 500);
   if (!r.accounts.length) return json({ ok: false, reason: 'no_account', accounts: [] });
-  return json({ ok: true, cached: r.cached, account: r.accounts[0], accounts: r.accounts, errors: r.errors });
+  return json({ ok: true, cached: r.cached, added: r.added, account: r.accounts[0], accounts: r.accounts, errors: r.errors });
 });

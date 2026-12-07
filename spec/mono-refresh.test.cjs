@@ -17,7 +17,7 @@ function world({stamp='2026-11-26T08:00:00Z',status=200}={}){
  const updates=[],calls=[];let touched=0;
  const sb={auth:{admin:{getUserById:async id=>({data:{user:users[id]}})}},from(table){touched++;
   const f=[];let patch=null,single=false;
-  const q={select(){return q},eq(k,v){f.push(r=>r[k]===v);return q},not(k,o,v){f.push(r=>r[k]!=v);return q},order(){return q},single(){single=true;return q},
+  const q={select(){return q},eq(k,v){f.push(r=>r[k]===v);return q},not(k,o,v){f.push(r=>r[k]!=v);return q},order(){return q},limit(){return q},single(){single=true;return q},
    update(p){patch=p;return q},then(res,rej){const rows=(db[table]||[]).filter(r=>f.every(x=>x(r)));
     if(patch){for(const r of rows)Object.assign(r,patch);updates.push({table,patch});}
     return Promise.resolve({data:single?rows[0]:rows,error:null}).then(res,rej);}};return q;}};
@@ -42,7 +42,7 @@ test('з секретом: оновлює лише власника з whitelist
  const {handleMonoRefresh}=await mod();const w=world();
  const res=await handleMonoRefresh(req({'x-mono-refresh-secret':SECRET}),SECRET,{sb:w.sb,fetch:w.fetch,supabaseUrl:'https://x.test',serviceRole:'sr',allowed,nowMs:()=>Date.parse('2026-11-26T09:00:00Z')});
  assert.equal(res.status,200);const body=await res.json();
- assert.deepEqual(body,{ok:true,cached:false,accounts:1,errors:[]});
+ assert.deepEqual(body,{ok:true,cached:false,added:0,accounts:1,errors:[]});
  assert.deepEqual(w.calls.map(c=>c.token),['husband-token']);
  assert.equal(w.db.accounts[0].balance,1234.56);assert.equal(w.db.accounts[1].balance,5);
  const text=JSON.stringify(body);for(const bad of ['token','Чорна','1234','balance'])assert.ok(!text.includes(bad),bad);

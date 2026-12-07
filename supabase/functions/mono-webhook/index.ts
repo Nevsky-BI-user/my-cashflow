@@ -1,6 +1,7 @@
 import { allowedMonoOwner, exactMonoAccount, isMonoMigrationEntry } from '../_shared/mono-accounts.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { creditPaid, matchCredit } from '../_shared/creditmatch.ts';
+import { pairMonoTransfer } from '../_shared/mono-transfer.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -103,6 +104,8 @@ Deno.serve(async (req) => {
     return new Response('insert failed', { status: 500 });
   }
 
+  // Переказ між власними картками Monobank стає переказом, а не доходом і витратою; інакше категоризація
+  if (creditId == null && await pairMonoTransfer(sb, { id: ins.id, user_id: prof.id, account_id: accountId, type, amount, date })) return new Response('ok transfer');
   categorizeLater(ins.id);
 
   return new Response('ok');
