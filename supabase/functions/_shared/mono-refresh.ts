@@ -1,7 +1,8 @@
 // Оновлення балансів рахунків Monobank з client-info. Спільне для двох функцій:
 // mono-balance (застосунок, JWT користувача з whitelist) і mono-refresh (pg_cron без застосунку, секрет із Vault).
 // Клієнт Supabase, fetch і фонове очікування передаються ззовні: модуль перевіряють node-тести без мережі.
-import { migratedMonoAccount, monoBalancePatch, statementRows } from './mono-accounts.ts';
+import { migratedMonoAccount, monoBalancePatch, newMonoAccountRow, statementRows, unlinkedMonoCards } from './mono-accounts.ts';
+import { pairMonoTransfer } from './mono-transfer.ts';
 
 // Ліміт Monobank: 1 запит client-info на 60 секунд на токен
 export const FRESH_MS = 60_000;
@@ -29,31 +30,39 @@ export type MonoRefreshDeps = {
   sleep?: (ms: number) => Promise<void>;
 };
 export type MonoRefreshResult =
-  | { ok: true; cached: boolean; accounts: ReturnType<typeof view>[]; errors: { account_id: number; reason: string }[] }
+  | { ok: true; cached: boolean; added: number; accounts: ReturnType<typeof view>[]; errors: { account_id: number; reason: string }[] }
   | { ok: false; error: string };
 
-// Пропущені операції нової картки після міграції: виписка Monobank дозволена раз на 60 с після client-info,
-// тому чекаємо 61 с у фоні; дублікати за source_id пропускаються, категоризація як у mono-backfill
-function importLater(d: MonoRefreshDeps, token: string, monoId: string, accountId: number, userId: string, fromSec: number) {
-  const { sb } = d, sleep = d.sleep || ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+// Виписка картки у фоні: Monobank дозволяє її раз на 60 с після client-info, тому чекаємо 61 с.
+// Дублікати за source_id пропускаються. Кожна нова операція спершу пробує стати переказом між власними картками
+// (pairMonoTransfer), решта йде на категоризацію, як у mono-backfill. onDone лише після успішного запису.
+function importLater(d: MonoRefreshDeps, token: string, monoId: string, accountId: number, userId: string, fromSec: number, onDone?: () => Promise<void>) {
+  const { sb } = d, sleep = d.sleep || ((ms: number) => new Promise((r) => setTimeout(r, ms))), now = d.nowMs || Date.now;
   const p = (async () => {
     await sleep(61_000);
-    const res = await d.fetch(`https://api.monobank.ua/personal/statement/${monoId}/${fromSec}/${Math.floor(Date.now() / 1000)}`, { headers: { 'X-Token': token } });
+    const toSec = Math.floor(now() / 1000), from = Math.max(fromSec, toSec - 31 * 86400);
+    const res = await d.fetch(`https://api.monobank.ua/personal/statement/${monoId}/${from}/${toSec}`, { headers: { 'X-Token': token } });
     if (!res.ok) { console.error('mono-refresh: statement status', res.status); return; }
     const rows = statementRows(await res.json(), userId, accountId);
-    if (!rows.length) return;
-    const { data: seen, error: seenErr } = await sb.from('transactions').select('source_id').in('source_id', rows.map(r => r.source_id));
+    const { data: seen, error: seenErr } = rows.length ? await sb.from('transactions').select('source_id').in('source_id', rows.map(r => r.source_id)) : { data: [], error: null };
     if (seenErr) { console.error('mono-refresh: dedup failed', seenErr.message); return; }
-    const known = new Set((seen || []).map((x: any) => x.source_id)), fresh = rows.filter(r => !known.has(r.source_id));
-    if (!fresh.length) return;
-    const { data: ins, error: insErr } = await sb.from('transactions').insert(fresh).select('id');
-    if (insErr) { console.error('mono-refresh: insert failed', insErr.message); return; }
-    console.log('mono-refresh: imported after migration', fresh.length);
-    for (const t of ins || []) {
+    const known = new Set((seen || []).map((x: any) => x.source_id)), fresh = rows.filter(r => !known.has(r.source_id)).sort((a, b) => a.date.localeCompare(b.date));
+    let ins: any[] = [];
+    if (fresh.length) {
+      const r = await sb.from('transactions').insert(fresh).select('id,user_id,account_id,type,amount,date');
+      if (r.error) { console.error('mono-refresh: insert failed', r.error.message); return; }
+      ins = r.data || [];
+    }
+    if (onDone) await onDone();
+    let paired = 0;
+    for (const t of ins) {
+      if (await pairMonoTransfer(sb, t)) { paired++; continue; }
       await d.fetch(`${d.supabaseUrl}/functions/v1/categorize`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${d.serviceRole}` }, body: JSON.stringify({ transaction_id: t.id }) }).catch(e => console.error('categorize call failed:', e));
     }
+    console.log('mono-refresh: statement imported', ins.length, 'transfers', paired);
   })().catch(e => console.error('mono-refresh: import failed', e));
   if (d.waitUntil) d.waitUntil(p);
+  return p;
 }
 
 // Усі профілі з токеном Monobank (лише власники з whitelist). Свіжий за 60 с знімок не запитується вдруге;
@@ -64,7 +73,7 @@ export async function refreshMonoAccounts(d: MonoRefreshDeps): Promise<MonoRefre
   if (profilesErr) return { ok: false, error: 'profile lookup failed' };
   const accounts: ReturnType<typeof view>[] = [];
   const errors: { account_id: number; reason: string }[] = [];
-  let cached = true;
+  let cached = true, added = 0;
   for (const profile of profiles || []) {
     const { data: owner, error: ownerErr } = await sb.auth.admin.getUserById(profile.id);
     if (ownerErr || !d.allowed(owner?.user?.email)) continue;
@@ -86,6 +95,7 @@ export async function refreshMonoAccounts(d: MonoRefreshDeps): Promise<MonoRefre
       errors.push(...linked.map((a: any) => ({ account_id: a.id, reason: 'mono_error' })));
       accounts.push(...linked.map(view)); continue;
     }
+    let statementBusy = false;
     for (const acc of linked) {
       const cards = Array.isArray(info?.accounts) ? info.accounts : [];
       let matches = cards.filter((a: any) => a.id === acc.mono_account_id && a.currencyCode === UAH);
@@ -97,6 +107,7 @@ export async function refreshMonoAccounts(d: MonoRefreshDeps): Promise<MonoRefre
           matches = [moved];
           const since = Math.max(Date.parse(acc.balance_updated_at) || 0, Date.now() - 30 * 86400_000);
           importLater(d, profile.mono_token, moved.id, acc.id, profile.id, Math.floor(since / 1000) - 86400);
+          statementBusy = true;
           console.log('mono-refresh: account migrated', acc.id);
         }
       }
@@ -108,8 +119,33 @@ export async function refreshMonoAccounts(d: MonoRefreshDeps): Promise<MonoRefre
       if (updateErr) { errors.push({ account_id: acc.id, reason: 'update_failed' }); accounts.push(view(acc)); }
       else accounts.push(view(updated));
     }
+    // Нові картки Monobank цього власника стають рахунками. Унікальний mono_account_id береже від гонки
+    // з другим запуском (cron і застосунок): 23505 означає, що картку вже додав інший запуск
+    const cards = Array.isArray(info?.accounts) ? info.accounts : [];
+    const { data: allLinked, error: allErr } = await sb.from('accounts').select('mono_account_id').not('mono_account_id', 'is', null);
+    if (allErr) { console.error('mono-refresh: linked lookup failed', allErr.message); continue; }
+    const { data: orders } = await sb.from('accounts').select('sort_order').order('sort_order', { ascending: false }).limit(1);
+    let order = Number(orders?.[0]?.sort_order ?? 0);
+    for (const card of unlinkedMonoCards(cards, (allLinked || []).map((a: any) => a.mono_account_id))) {
+      let row: any;
+      try { row = newMonoAccountRow(card, profile.id, ++order, now()); } catch { continue; }
+      const { data: created, error: insErr } = await sb.from('accounts').insert(row).select(ACC_COLS).single();
+      if (insErr) { if (insErr.code !== '23505') console.error('mono-refresh: account insert failed', insErr.message); continue; }
+      added++; accounts.push(view(created));
+      console.log('mono-refresh: card linked', created.id);
+    }
+    // Історія за 31 день нових карток: одна виписка на токен за запуск (ліміт Monobank), решта наступним запуском
+    if (!statementBusy) {
+      const { data: pending } = await sb.from('accounts').select('id,mono_account_id,mono_history_since').eq('user_id', profile.id).eq('bank', 'mono')
+        .not('mono_account_id', 'is', null).not('mono_history_since', 'is', null).order('id').limit(1);
+      const h = pending?.[0];
+      if (h) importLater(d, profile.mono_token, h.mono_account_id, h.id, profile.id, Math.floor(Date.parse(h.mono_history_since) / 1000), async () => {
+        const { error } = await sb.from('accounts').update({ mono_history_since: null }).eq('id', h.id);
+        if (error) console.error('mono-refresh: history flag failed', error.message);
+      });
+    }
   }
-  return { ok: true, cached, accounts, errors };
+  return { ok: true, cached, added, accounts, errors };
 }
 
 // Порівняння секрету за сталий час: тривалість не підказує, скільки символів збіглося (як у telegram-digest)
@@ -130,5 +166,5 @@ export async function handleMonoRefresh(req: Request, secret: string, deps: Mono
   if (!secret || !sameSecret(req.headers.get('x-mono-refresh-secret') || '', secret)) return json({ error: 'forbidden' }, 403);
   const r = await refreshMonoAccounts(deps);
   if (!r.ok) return json({ ok: false, error: r.error }, 500);
-  return json({ ok: true, cached: r.cached, accounts: r.accounts.length, errors: r.errors.map(e => e.reason) });
+  return json({ ok: true, cached: r.cached, added: r.added, accounts: r.accounts.length, errors: r.errors.map(e => e.reason) });
 }
